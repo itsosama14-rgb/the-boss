@@ -1,0 +1,283 @@
+import React, { useEffect, useRef, useState } from 'react';
+import JsBarcode from 'jsbarcode';
+import { BrowserMultiFormatReader } from '@zxing/browser';
+import { Camera, Printer, ScanBarcode, X } from 'lucide-react';
+import { formatMoney } from '../utils/i18n';
+
+interface BarcodeSvgProps {
+  code: string;
+  format?: 'EAN13' | 'UPC' | 'CODE128' | 'INTERNAL';
+  height?: number;
+  width?: number;
+  showValue?: boolean;
+}
+
+export const BarcodeSvg: React.FC<BarcodeSvgProps> = ({
+  code,
+  format = 'CODE128',
+  height = 44,
+  width = 1.6,
+  showValue = true,
+}) => {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !code.trim()) return;
+    const jsFormat =
+      format === 'EAN13' || format === 'INTERNAL'
+        ? /^\d{13}$/.test(code)
+          ? 'EAN13'
+          : 'CODE128'
+        : format === 'UPC'
+          ? /^\d{12}$/.test(code)
+            ? 'UPC'
+            : 'CODE128'
+          : 'CODE128';
+    try {
+      JsBarcode(el, code, {
+        format: jsFormat,
+        height,
+        width,
+        displayValue: showValue,
+        fontSize: 12,
+        margin: 4,
+        background: '#ffffff',
+        lineColor: '#000000',
+      });
+    } catch {
+      try {
+        JsBarcode(el, code, {
+          format: 'CODE128',
+          height,
+          width,
+          displayValue: showValue,
+          fontSize: 12,
+          margin: 4,
+          background: '#ffffff',
+          lineColor: '#000000',
+        });
+      } catch {
+        // Ignore unrenderable input
+      }
+    }
+  }, [code, format, height, width, showValue]);
+
+  if (!code.trim()) return null;
+  return <svg ref={svgRef} className="max-w-full bg-white rounded p-1" />;
+};
+
+interface BarcodeLabelModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  productName: string;
+  sku: string;
+  barcode: string;
+  format: 'EAN13' | 'UPC' | 'CODE128' | 'INTERNAL';
+  price: number;
+  currency: string;
+  orgName: string;
+}
+
+export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
+  isOpen,
+  onClose,
+  productName,
+  sku,
+  barcode,
+  format,
+  price,
+  currency,
+  orgName,
+}) => {
+  const [copies, setCopies] = useState(6);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="glass-panel rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between no-print">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <Printer className="w-5 h-5 text-[#5B8DEF]" />
+            طباعة ملصقات الباركود
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-xl hover:bg-slate-200/60 dark:hover:bg-white/10"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+          <div className="flex items-center gap-2">
+            <label htmlFor="label-copies" className="text-xs font-medium">
+              عدد الملصقات:
+            </label>
+            <input
+              id="label-copies"
+              type="number"
+              min={1}
+              max={60}
+              value={copies}
+              onChange={(e) => setCopies(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+              className="w-20 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-1.5 text-sm tabular-nums"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold flex items-center gap-2"
+          >
+            <Printer className="w-4 h-4" />
+            طباعة الملصقات الآن
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-white text-black p-4 rounded-xl border border-slate-200">
+          {Array.from({ length: copies }).map((_, idx) => (
+            <div
+              key={idx}
+              className="border border-dashed border-slate-300 rounded-lg p-2.5 flex flex-col items-center text-center gap-1"
+            >
+              <span className="text-[10px] font-bold text-slate-600">{orgName}</span>
+              <span className="text-xs font-bold line-clamp-1">{productName}</span>
+              <BarcodeSvg code={barcode || sku} format={format} height={36} width={1.4} />
+              <div className="flex items-center justify-between w-full text-[11px] font-bold px-1">
+                <span className="font-mono-tabular">{sku}</span>
+                <span className="tabular-nums">{formatMoney(price, currency)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface CameraScannerModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onDetected: (code: string) => void;
+}
+
+export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
+  isOpen,
+  onClose,
+  onDetected,
+}) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [manualCode, setManualCode] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    let controls: { stop: () => void } | null = null;
+    setErrorMsg('');
+
+    const startScanner = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setErrorMsg('المتصفح أو البيئة الحالية لا تدعم الوصول إلى الكاميرا. يمكنك استخدام قارئ USB/Bluetooth أو الإدخال اليدوي.');
+        return;
+      }
+
+      try {
+        const reader = new BrowserMultiFormatReader();
+        if (!videoRef.current) return;
+        controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+          if (cancelled) return;
+          if (result) {
+            const text = result.getText().trim();
+            if (text) {
+              onDetected(text);
+              onClose();
+            }
+          } else if (err && err.name !== 'NotFoundException') {
+            // Keep scanning silently on frame decode miss
+          }
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(
+            err instanceof Error
+              ? `تعذر تشغيل الكاميرا: ${err.message}`
+              : 'تعذر الوصول إلى الكاميرا. يرجى منح إذن الكاميرا أو استخدام الماسح الخارجي.',
+          );
+        }
+      }
+    };
+
+    void startScanner();
+
+    return () => {
+      cancelled = true;
+      controls?.stop();
+    };
+  }, [isOpen, onClose, onDetected]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+      <div className="glass-panel rounded-2xl max-w-md w-full p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold flex items-center gap-2">
+            <Camera className="w-5 h-5 text-[#5B8DEF]" />
+            مسح الباركود بالكاميرا
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-xl hover:bg-slate-200/60 dark:hover:bg-white/10"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-white/10">
+          <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
+        </div>
+
+        {errorMsg && (
+          <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-500">
+            {errorMsg}
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (manualCode.trim()) {
+              onDetected(manualCode.trim());
+              setManualCode('');
+              onClose();
+            }
+          }}
+          className="flex items-center gap-2"
+        >
+          <div className="relative flex-1">
+            <ScanBarcode className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
+            <input
+              type="text"
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              placeholder="أو امسح بماسح USB / أدخل الرمز يدوياً..."
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-xs font-mono-tabular"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-3.5 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+          >
+            تطبيق
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOrgOwner(orgId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/organizations/$(orgId))
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid;
+    }
+
+    function isActiveMember(orgId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function isOrgAuthorized(orgId) {
+      return isOrgOwner(orgId) || isActiveMember(orgId);
+    }
+
+    function memberHasPermission(orgId, perm) {
+      return isOrgOwner(orgId) || (
+        isActiveMember(orgId)
+        && perm in get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.permissions
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredTheme', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredTheme', 'preferredLang', 'defaultOrgId', 'mfaEnabled', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.preferredTheme in ['dark', 'light', 'system']
+        && data.preferredLang in ['ar', 'en']
+        && (!('defaultOrgId' in data) || (data.defaultOrgId is string && data.defaultOrgId.size() <= 128))
+        && (!('mfaEnabled' in data) || data.mfaEnabled is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrgLink(data) {
+      return data.keys().hasAll(['orgId', 'orgName', 'roleKey', 'createdAt'])
+        && data.keys().hasOnly(['orgId', 'orgName', 'roleKey', 'createdAt'])
+        && isValidId(data.orgId)
+        && data.orgName is string && data.orgName.size() >= 1 && data.orgName.size() <= 160
+        && data.roleKey is string && data.roleKey.size() >= 1 && data.roleKey.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['id', 'name', 'businessType', 'ownerId', 'baseCurrency', 'taxRate', 'setupCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'businessType', 'ownerId', 'baseCurrency', 'taxRate', 'setupCompleted', 'invoiceConfig', 'designConfig', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.businessType is string && data.businessType.size() >= 1 && data.businessType.size() <= 80
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.baseCurrency is string && data.baseCurrency.size() >= 1 && data.baseCurrency.size() <= 10
+        && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100
+        && data.setupCompleted is bool
+        && (!('invoiceConfig' in data) || data.invoiceConfig is map)
+        && (!('designConfig' in data) || data.designConfig is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'roleKey', 'permissions', 'storeIds', 'branchIds', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'roleKey', 'permissions', 'storeIds', 'branchIds', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.roleKey is string && data.roleKey.size() >= 1 && data.roleKey.size() <= 64
+        && data.permissions is list && data.permissions.size() <= 64
+        && data.storeIds is list && data.storeIds.size() <= 100
+        && data.branchIds is list && data.branchIds.size() <= 200
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrgChildCreate(data, orgId, docId) {
+      return data.keys().hasAll(['id', 'orgId', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.orgId is string && data.orgId == orgId
+        && data.createdBy is string && data.createdBy == request.auth.uid && data.createdBy.size() <= 128
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrgChildUpdate(data, orgId, docId) {
+      return data.keys().hasAll(['id', 'orgId', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.orgId == existing().orgId
+        && data.orgId == orgId
+        && data.createdBy == existing().createdBy
+        && data.createdAt == existing().createdAt
+        && data.updatedAt == request.time;
+    }
+
+    // User Profiles & Org Links
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredTheme', 'preferredLang', 'defaultOrgId', 'mfaEnabled', 'updatedAt']);
+
+      match /org_links/{orgId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isVerifiedUser()
+          && isValidId(orgId)
+          && request.auth.uid == userId
+          && isValidOrgLink(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(orgId)
+          && request.auth.uid == userId
+          && isValidOrgLink(incoming())
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['orgName', 'roleKey']);
+        allow delete: if isVerifiedUser() && request.auth.uid == userId;
+      }
+    }
+
+    // Organizations
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && isOrgAuthorized(orgId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(orgId)
+        && isValidOrganization(incoming())
+        && incoming().id == orgId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOrgOwner(orgId)
+        && isValidId(orgId)
+        && isValidOrganization(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'businessType', 'baseCurrency', 'taxRate', 'setupCompleted', 'invoiceConfig', 'designConfig', 'updatedAt']);
+      allow delete: if isOrgOwner(orgId) && isValidId(orgId);
+
+      // Organization Members (prevent self-promotion)
+      match /members/{memberId} {
+        allow get: if isValidId(memberId) && isOrgAuthorized(orgId) && (request.auth.uid == memberId || memberHasPermission(orgId, 'employees.view'));
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isVerifiedUser()
+          && isValidId(memberId)
+          && isValidMember(incoming())
+          && incoming().uid == memberId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid)
+            || memberHasPermission(orgId, 'employees.manage')
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(memberId)
+          && isValidMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOrgOwner(orgId) || (memberHasPermission(orgId, 'employees.manage') && incoming().roleKey != 'owner'))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleKey', 'permissions', 'storeIds', 'branchIds', 'isActive', 'updatedAt']);
+        allow delete: if isOrgOwner(orgId) && isValidId(memberId);
+      }
+
+      // Stores, Branches, Warehouses
+      match /stores/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /branches/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /warehouses/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'stores.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      // Roles, Employees, Devices
+      match /roles/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && isOrgOwner(orgId) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && isOrgOwner(orgId) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /employees/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'employees.view') || isOrgOwner(orgId));
+        allow list: if memberHasPermission(orgId, 'employees.view') || isOrgOwner(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'employees.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'employees.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /devices/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'devices.manage') || isOrgOwner(orgId)) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'devices.manage') || isOrgOwner(orgId)) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      // Catalog & Inventory
+      match /categories/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && memberHasPermission(orgId, 'products.manage');
+      }
+
+      match /products/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && memberHasPermission(orgId, 'products.manage');
+      }
+
+      match /product_variants/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && memberHasPermission(orgId, 'products.manage');
+      }
+
+      match /barcodes/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'products.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && memberHasPermission(orgId, 'products.manage');
+      }
+
+      match /stock_levels/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'inventory.manage') || memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'purchases.manage')) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'inventory.manage') || memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'purchases.manage')) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /stock_movements/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'inventory.manage') || memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'purchases.manage')) && isValidOrgChildCreate(incoming(), orgId, docId);
+      }
+
+      match /stock_counts/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'inventory.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'inventory.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+
+      match /stock_transfers/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'inventory.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'inventory.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+
+      // Suppliers, Customers, Purchases, Sales, Returns
+      match /suppliers/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'purchases.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'purchases.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /customers/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'customers.manage') || memberHasPermission(orgId, 'pos.sell')) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'customers.manage') || memberHasPermission(orgId, 'pos.sell')) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /purchases/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'purchases.manage') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'purchases.manage') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'purchases.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'purchases.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+
+      match /sales/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'sales.view') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'sales.view') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'pos.sell') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (isOrgOwner(orgId) || memberHasPermission(orgId, 'sales.manage')) && existing().status != 'voided' && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+
+      match /returns/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'pos.return') || memberHasPermission(orgId, 'sales.view') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'pos.return') || memberHasPermission(orgId, 'sales.view') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'pos.return') && isValidOrgChildCreate(incoming(), orgId, docId);
+      }
+
+      // Financial & Cash Sessions
+      match /payments/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.manage') || memberHasPermission(orgId, 'purchases.manage')) && isValidOrgChildCreate(incoming(), orgId, docId);
+      }
+
+      match /payment_methods/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (isOrgOwner(orgId) || memberHasPermission(orgId, 'settings.manage')) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (isOrgOwner(orgId) || memberHasPermission(orgId, 'settings.manage')) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /expenses/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'expenses.manage') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'expenses.manage') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && memberHasPermission(orgId, 'expenses.manage') && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && memberHasPermission(orgId, 'expenses.manage') && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /accounts/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'accounting.view') || memberHasPermission(orgId, 'pos.sell'));
+        allow list: if memberHasPermission(orgId, 'accounting.view') || memberHasPermission(orgId, 'pos.sell');
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'accounting.manage') || memberHasPermission(orgId, 'pos.sell')) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'accounting.manage') || memberHasPermission(orgId, 'pos.sell')) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /currencies/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'currencies.manage') || isOrgOwner(orgId)) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'currencies.manage') || isOrgOwner(orgId)) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /cash_sessions/{docId} {
+        allow get: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.view'));
+        allow list: if memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.view');
+        allow create: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.manage')) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && (memberHasPermission(orgId, 'pos.sell') || memberHasPermission(orgId, 'accounting.manage')) && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+
+      // Notifications, Audit Logs, Sync Logs
+      match /notifications/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && isOrgAuthorized(orgId) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && isOrgAuthorized(orgId) && isValidOrgChildUpdate(incoming(), orgId, docId);
+        allow delete: if isValidId(docId) && isOrgOwner(orgId);
+      }
+
+      match /audit_logs/{docId} {
+        allow get: if isValidId(docId) && (isOrgOwner(orgId) || memberHasPermission(orgId, 'audit.view'));
+        allow list: if isOrgOwner(orgId) || memberHasPermission(orgId, 'audit.view');
+        allow create: if isValidId(docId) && isOrgAuthorized(orgId) && isValidOrgChildCreate(incoming(), orgId, docId);
+      }
+
+      match /sync_logs/{docId} {
+        allow get: if isValidId(docId) && isOrgAuthorized(orgId);
+        allow list: if isOrgAuthorized(orgId);
+        allow create: if isValidId(docId) && isOrgAuthorized(orgId) && isValidOrgChildCreate(incoming(), orgId, docId);
+        allow update: if isValidId(docId) && isOrgAuthorized(orgId) && isValidOrgChildUpdate(incoming(), orgId, docId);
+      }
+    }
+  }
+}

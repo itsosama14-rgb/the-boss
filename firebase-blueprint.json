@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and UI preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "preferredTheme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "preferredLang": { "type": "string", "enum": ["ar", "en"] },
+        "defaultOrgId": { "type": "string", "maxLength": 128 },
+        "mfaEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "preferredTheme", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "OrgLink": {
+      "title": "OrgLink",
+      "description": "User-scoped index linking a user to organizations they belong to.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "roleKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "orgName", "roleKey", "createdAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Top-level commercial organization / tenant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "businessType": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "baseCurrency": { "type": "string", "maxLength": 10 },
+        "taxRate": { "type": "number" },
+        "setupCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "businessType", "ownerId", "baseCurrency", "taxRate", "setupCompleted", "createdAt", "updatedAt"]
+    },
+    "OrganizationMember": {
+      "title": "OrganizationMember",
+      "description": "Member RBAC assignment within an organization.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "roleKey": { "type": "string", "maxLength": 64 },
+        "permissions": { "type": "array" },
+        "storeIds": { "type": "array" },
+        "branchIds": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "roleKey", "permissions", "storeIds", "branchIds", "isActive", "createdAt", "updatedAt"]
+    },
+    "OrgRecord": {
+      "title": "OrgRecord",
+      "description": "Generic tenant-scoped business record (stores, branches, warehouses, products, variants, inventory, sales, purchases, suppliers, customers, accounting, devices, logs).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "User account profile & UI preferences" },
+    "/users/{userId}/org_links/{orgId}": { "schema": "OrgLink", "description": "User's organization membership index" },
+    "/organizations/{orgId}": { "schema": "Organization", "description": "Tenant organization root document" },
+    "/organizations/{orgId}/members/{memberId}": { "schema": "OrganizationMember", "description": "Organization RBAC members" },
+    "/organizations/{orgId}/stores/{docId}": { "schema": "OrgRecord", "description": "Organization stores" },
+    "/organizations/{orgId}/branches/{docId}": { "schema": "OrgRecord", "description": "Store branches" },
+    "/organizations/{orgId}/warehouses/{docId}": { "schema": "OrgRecord", "description": "Store/branch warehouses" },
+    "/organizations/{orgId}/roles/{docId}": { "schema": "OrgRecord", "description": "Custom and built-in RBAC roles" },
+    "/organizations/{orgId}/employees/{docId}": { "schema": "OrgRecord", "description": "Employee profiles and salted PIN hashes" },
+    "/organizations/{orgId}/devices/{docId}": { "schema": "OrgRecord", "description": "Registered POS and mobile devices" },
+    "/organizations/{orgId}/categories/{docId}": { "schema": "OrgRecord", "description": "Product categories" },
+    "/organizations/{orgId}/products/{docId}": { "schema": "OrgRecord", "description": "Product catalog" },
+    "/organizations/{orgId}/product_variants/{docId}": { "schema": "OrgRecord", "description": "Product SKU variants" },
+    "/organizations/{orgId}/barcodes/{docId}": { "schema": "OrgRecord", "description": "Registered barcodes" },
+    "/organizations/{orgId}/stock_levels/{docId}": { "schema": "OrgRecord", "description": "Per-warehouse stock quantities" },
+    "/organizations/{orgId}/stock_movements/{docId}": { "schema": "OrgRecord", "description": "Auditable inventory movement ledger" },
+    "/organizations/{orgId}/stock_counts/{docId}": { "schema": "OrgRecord", "description": "Inventory count sessions" },
+    "/organizations/{orgId}/stock_transfers/{docId}": { "schema": "OrgRecord", "description": "Inter-branch/warehouse stock transfers" },
+    "/organizations/{orgId}/suppliers/{docId}": { "schema": "OrgRecord", "description": "Supplier profiles & balances" },
+    "/organizations/{orgId}/customers/{docId}": { "schema": "OrgRecord", "description": "Customer profiles, credit limits & debt" },
+    "/organizations/{orgId}/purchases/{docId}": { "schema": "OrgRecord", "description": "Purchase orders, invoices & receiving" },
+    "/organizations/{orgId}/sales/{docId}": { "schema": "OrgRecord", "description": "POS & sales invoices" },
+    "/organizations/{orgId}/returns/{docId}": { "schema": "OrgRecord", "description": "Sales & purchase returns" },
+    "/organizations/{orgId}/payments/{docId}": { "schema": "OrgRecord", "description": "Customer/supplier payments" },
+    "/organizations/{orgId}/payment_methods/{docId}": { "schema": "OrgRecord", "description": "Configured payment methods" },
+    "/organizations/{orgId}/expenses/{docId}": { "schema": "OrgRecord", "description": "Categorized operating expenses" },
+    "/organizations/{orgId}/accounts/{docId}": { "schema": "OrgRecord", "description": "Cash & bank financial accounts" },
+    "/organizations/{orgId}/currencies/{docId}": { "schema": "OrgRecord", "description": "Supported currencies & rates" },
+    "/organizations/{orgId}/cash_sessions/{docId}": { "schema": "OrgRecord", "description": "Cash register shift sessions" },
+    "/organizations/{orgId}/notifications/{docId}": { "schema": "OrgRecord", "description": "System alerts & notifications" },
+    "/organizations/{orgId}/audit_logs/{docId}": { "schema": "OrgRecord", "description": "Immutable security & business audit trail" },
+    "/organizations/{orgId}/sync_logs/{docId}": { "schema": "OrgRecord", "description": "Offline synchronization & conflict log" }
+  }
+}
