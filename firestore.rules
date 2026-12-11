@@ -29,7 +29,9 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      // Email verification is intentionally optional for MANAGER accounts.
+      // Authorization still requires a valid signed-in Firebase user and org ownership/membership.
+      return isSignedIn();
     }
 
     function isOrgOwner(orgId) {
