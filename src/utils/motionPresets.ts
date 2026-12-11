@@ -9,8 +9,8 @@ export const MOTION_SPRING: Transition = {
   mass: 0.75,
 };
 
-export const PAGE_TRANSITION_DURATION_S = 0.38; // Within 350-450ms spec
-export const PAGE_EXIT_DURATION_S = 0.16;
+export const PAGE_TRANSITION_DURATION_S = 0.26;
+export const PAGE_EXIT_DURATION_S = 0.12;
 export const MODAL_TRANSITION_DURATION_S = 0.24;
 export const MICRO_TRANSITION_DURATION_S = 0.16;
 export const STAGGER_STEP_S = 0.045;
@@ -67,20 +67,16 @@ export function buildPageTransitionVariants(params: {
 
   // In RTL (Arabic), forward progress glides gently from start (right) to end (left) or subtle depth
   const rtlSign = lang === 'ar' ? -1 : 1;
-  const offsetPx = 18 * direction * rtlSign;
+  const offsetPx = 14 * direction * rtlSign;
 
   return {
     initial: {
       opacity: 0,
-      scale: 0.986,
       x: offsetPx,
-      y: 6,
     },
     animate: {
       opacity: 1,
-      scale: 1,
       x: 0,
-      y: 0,
       transition: {
         duration: PAGE_TRANSITION_DURATION_S,
         ease: MOTION_EASE,
@@ -88,9 +84,7 @@ export function buildPageTransitionVariants(params: {
     },
     exit: {
       opacity: 0,
-      scale: 0.992,
       x: -offsetPx * 0.55,
-      y: -4,
       transition: {
         duration: PAGE_EXIT_DURATION_S,
         ease: MOTION_EASE,

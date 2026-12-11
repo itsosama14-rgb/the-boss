@@ -1,5 +1,5 @@
 {
-  "name": "MANAGER | منصة إدارة الأعمال المتعددة المتاجر",
+  "name": "MANAGER",
   "description": "منصة MANAGER المتكاملة لإدارة المتاجر والفروع والمستودعات ونقاط البيع والمخزون والمحاسبة متعددة العملات والعمل دون إنترنت مع المساعد الذكي.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

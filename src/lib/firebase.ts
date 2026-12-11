@@ -139,6 +139,8 @@ export function translateAuthErrorAr(error: unknown): string {
       return 'تم إجراء محاولات كثيرة متتالية. يرجى الانتظار قليلاً ثم المحاولة مجدداً.';
     case 'auth/popup-closed-by-user':
       return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.';
+    case 'auth/missing-initial-state':
+      return 'تعذر استعادة حالة تسجيل الدخول. أغلق نافذة الدخول المنبثقة ثم أعد المحاولة بعد استقرار الاتصال.';
     case 'auth/operation-not-allowed':
       return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعل حالياً في Firebase Console؛ يمكنك تسجيل الدخول عبر حساب Google أو تفعيل Email/Password من لوحة Firebase.';
     default:
@@ -146,9 +148,14 @@ export function translateAuthErrorAr(error: unknown): string {
   }
 }
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
-export const signInWithEmail = (email: string, password: string) =>
-  signInWithEmailAndPassword(auth, email.trim(), password);
+export const signInWithGoogle = async () => {
+  await auth.authStateReady();
+  return signInWithPopup(auth, googleAuthProvider);
+};
+export const signInWithEmail = async (email: string, password: string) => {
+  await auth.authStateReady();
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+};
 
 export async function registerWithEmail(email: string, password: string, displayName: string) {
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);

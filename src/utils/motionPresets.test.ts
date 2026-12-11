@@ -21,14 +21,15 @@ test('Motion Presets: section order covers every navigation section and computes
   assert.equal(getNavigationDirection('pos', 'pos'), 1);
 });
 
-test('Motion Presets: page transition duration is 350-450ms and respects RTL/LTR + reducedMotion', () => {
-  assert.ok(PAGE_TRANSITION_DURATION_S >= 0.35 && PAGE_TRANSITION_DURATION_S <= 0.45);
+test('Motion Presets: page transition is a quick fade-slide and respects RTL/LTR + reducedMotion', () => {
+  assert.ok(PAGE_TRANSITION_DURATION_S >= 0.2 && PAGE_TRANSITION_DURATION_S <= 0.3);
 
   const rtlForward = buildPageTransitionVariants({ direction: 1, lang: 'ar', reducedMotion: false });
   const ltrForward = buildPageTransitionVariants({ direction: 1, lang: 'en', reducedMotion: false });
   assert.equal((rtlForward.initial as { x: number }).x < 0, true);
   assert.equal((ltrForward.initial as { x: number }).x > 0, true);
-  assert.equal((rtlForward.animate as { opacity: number; x: number; scale: number }).opacity, 1);
+  assert.equal((rtlForward.initial as Record<string, unknown>).scale, undefined);
+  assert.equal((rtlForward.animate as { opacity: number; x: number }).opacity, 1);
   assert.equal((rtlForward.animate as { x: number }).x, 0);
 
   const reduced = buildPageTransitionVariants({ direction: 1, lang: 'ar', reducedMotion: true });

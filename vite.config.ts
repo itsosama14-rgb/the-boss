@@ -15,7 +15,7 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'MANAGER — إدارة الأعمال والمتاجر',
+          name: 'MANAGER',
           short_name: 'MANAGER',
           description: 'منصة MANAGER المتكاملة لإدارة المتاجر والفروع ونقاط البيع والمخزون والمحاسبة والعمل دون اتصال.',
           theme_color: '#0B1D17',
