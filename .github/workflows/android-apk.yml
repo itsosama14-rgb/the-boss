@@ -37,7 +37,7 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
         
       - name: Install project and Capacitor dependencies
-        run: npm install --legacy-peer-deps --no-package-lock --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+        run: npm install --legacy-peer-deps
 
       - name: Build web application
         run: npm run build
