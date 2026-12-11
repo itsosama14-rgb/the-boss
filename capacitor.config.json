@@ -1,0 +1,8 @@
+{
+  "appId": "com.itsosama.manager",
+  "appName": "MANAGER",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
