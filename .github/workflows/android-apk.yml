@@ -5,9 +5,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - '**'
-      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
@@ -24,7 +21,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -35,11 +31,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install project dependencies
-        run: npm install --no-package-lock
-
-      - name: Install Capacitor Android tooling
-        run: npm install --no-save --no-package-lock @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+      - name: Install project and Capacitor dependencies
+        run: npm install --no-package-lock --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
       - name: Build web application
         run: npm run build
