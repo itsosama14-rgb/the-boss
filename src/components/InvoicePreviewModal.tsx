@@ -3,7 +3,9 @@ import { Copy, Printer, Share2, X } from 'lucide-react';
 import type { AppLang, Customer, Organization, Sale } from '../types/manager';
 import { DEFAULT_INVOICE_CONFIG } from '../services/firestoreService';
 import { formatMoney } from '../utils/i18n';
+import { UTILITY_ICON_COLORS } from '../utils/iconColors';
 import { BarcodeSvg } from './BarcodeToolsModal';
+import { MotionButton, MotionModal } from './MotionPrimitives';
 
 interface InvoicePreviewModalProps {
   isOpen: boolean;
@@ -23,8 +25,6 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   lang,
 }) => {
   const [copied, setCopied] = useState(false);
-
-  if (!isOpen) return null;
 
   const cfg = org.invoiceConfig ?? DEFAULT_INVOICE_CONFIG;
 
@@ -69,35 +69,45 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+    <MotionModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="bg-black/65 backdrop-blur-[2px]"
+      ariaLabel={`معاينة وطباعة الفاتورة (${sale.invoiceNumber})`}
+    >
       <div className="glass-panel rounded-2xl max-w-2xl w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between no-print">
-          <h3 className="text-base font-bold">معاينة وطباعة الفاتورة ({sale.invoiceNumber})</h3>
+          <div className="flex items-center gap-2.5">
+            <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${UTILITY_ICON_COLORS.print.glassTint} ${UTILITY_ICON_COLORS.print.iconText} flex items-center justify-center`}>
+              <Printer className="w-4 h-4 relative z-10" />
+            </span>
+            <h3 className="text-base font-bold">معاينة وطباعة الفاتورة ({sale.invoiceNumber})</h3>
+          </div>
           <div className="flex items-center gap-2">
-            <button
+            <MotionButton
               type="button"
               onClick={handleCopyText}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 text-xs flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 text-xs flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
             >
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'تم النسخ' : 'نسخ النص'}
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               type="button"
               onClick={handleShare}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 text-xs flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 text-xs flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
             >
               <Share2 className="w-3.5 h-3.5" />
               مشاركة
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-1.5 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
             >
               <Printer className="w-3.5 h-3.5" />
               طباعة / PDF
-            </button>
+            </MotionButton>
             <button
               type="button"
               onClick={onClose}
@@ -231,6 +241,6 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </MotionModal>
   );
 };

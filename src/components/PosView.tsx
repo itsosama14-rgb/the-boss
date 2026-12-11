@@ -10,6 +10,7 @@ import {
   UserPlus,
   Wallet,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   commitAtomicBatchWrites,
   logAuditEvent,
@@ -17,6 +18,15 @@ import {
   saveOrgDoc,
 } from '../services/firestoreService';
 import { putSyncQueueItem } from '../services/offlineDb';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import {
+  AnimatedAlertBanner,
+  AnimatedNumber,
+  MotionButton,
+  MotionModal,
+  useCanHover,
+} from './MotionPrimitives';
 import type {
   AppLang,
   Branch,
@@ -144,6 +154,8 @@ export const PosView: React.FC<PosViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const reduced = Boolean(useReducedMotion());
+  const canHover = useCanHover();
 
   const openSession = useMemo(
     () =>
@@ -483,9 +495,12 @@ export const PosView: React.FC<PosViewProps> = ({
     <div className="space-y-4">
       {/* POS Top Session & Barcode Bar */}
       <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${SECTION_ICON_COLORS.pos.glassTint} ${SECTION_ICON_COLORS.pos.iconText} flex items-center justify-center shrink-0`}>
+            <ShoppingCart className="w-4 h-4 relative z-10" />
+          </span>
           <h1 className="text-lg font-bold">نقطة البيع السريعة</h1>
-          <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+          <span className="text-xs text-slate-600 dark:text-[#B8D6CD]">
             · الموظف: <strong>{employeeName}</strong> · المستودع: <strong>{effectiveWarehouse?.name || '-'}</strong>
           </span>
         </div>
@@ -514,31 +529,23 @@ export const PosView: React.FC<PosViewProps> = ({
                 value={openingCashInput}
                 onChange={(e) => setOpeningCashInput(Number(e.target.value))}
                 placeholder="عهدة البداية"
-                className="w-24 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2.5 py-1.5 text-xs tabular-nums"
+                className="w-24 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2.5 py-1.5 text-xs tabular-nums"
               />
-              <button
+              <MotionButton
                 type="button"
                 onClick={handleOpenCashSession}
                 className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 فتح الصندوق
-              </button>
+              </MotionButton>
             </div>
           )}
         </div>
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Barcode Scanner + Product Catalog */}
@@ -553,18 +560,18 @@ export const PosView: React.FC<PosViewProps> = ({
                 className="flex-1 min-w-[200px] flex gap-1.5"
               >
                 <div className="relative flex-1">
-                  <ScanBarcode className="w-4 h-4 absolute top-2.5 right-3 text-[#5B8DEF]" />
+                  <ScanBarcode className="w-4 h-4 absolute top-2.5 right-3 text-[#0F6B5B] dark:text-[#7FE0C7]" />
                   <input
                     type="text"
                     value={barcodeInput}
                     onChange={(e) => setBarcodeInput(e.target.value)}
                     placeholder="امسح الباركود بجهاز USB/Bluetooth واضغط Enter..."
-                    className="w-full rounded-xl border border-[#5B8DEF]/40 bg-white/90 dark:bg-[#101B35]/70 pr-9 pl-3 py-2 text-xs font-mono-tabular"
+                    className="w-full rounded-xl border border-[#1CA88A]/45 bg-white/90 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-xs font-mono-tabular focus:outline-none focus:border-[#1CA88A]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-3 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+                  className="px-3 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition"
                 >
                   إضافة
                 </button>
@@ -573,9 +580,9 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCameraOpen(true)}
-                className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
               >
-                <Camera className="w-4 h-4 text-[#5B8DEF]" />
+                <Camera className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
                 كاميرا
               </button>
             </div>
@@ -586,12 +593,12 @@ export const PosView: React.FC<PosViewProps> = ({
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="بحث سريع بالاسم أو SKU..."
-                className="flex-1 min-w-[160px] rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-1.5 text-xs"
+                className="flex-1 min-w-[160px] rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-1.5 text-xs"
               />
               <select
                 value={pricingMode}
                 onChange={(e) => setPricingMode(e.target.value as 'retail' | 'wholesale')}
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-1.5 text-xs"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-1.5 text-xs"
               >
                 <option value="retail">سعر التجزئة</option>
                 <option value="wholesale">سعر الجملة</option>
@@ -599,7 +606,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-1.5 text-xs"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-1.5 text-xs"
               >
                 {currencies.length > 0
                   ? currencies.map((c) => (
@@ -613,27 +620,52 @@ export const PosView: React.FC<PosViewProps> = ({
 
             {/* Category Tabs */}
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={reduced ? undefined : { scale: 0.96 }}
                 onClick={() => setCategoryFilter('')}
-                className={`px-3 py-1 rounded-lg text-xs font-medium ${
-                  !categoryFilter ? 'bg-[#5B8DEF] text-white' : 'bg-slate-200/70 dark:bg-white/10'
+                className={`relative px-3 py-1 rounded-lg text-xs font-medium ${
+                  !categoryFilter
+                    ? 'text-white'
+                    : 'bg-slate-200/70 dark:bg-white/10'
                 }`}
               >
-                الكل ({products.filter((p) => p.isActive).length})
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium ${
-                    categoryFilter === cat.id ? 'bg-[#5B8DEF] text-white' : 'bg-slate-200/70 dark:bg-white/10'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+                {!categoryFilter && (
+                  <motion.span
+                    layoutId="pos-cat-pill"
+                    transition={reduced ? { duration: 0.01 } : MOTION_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">الكل ({products.filter((p) => p.isActive).length})</span>
+              </motion.button>
+              {categories.map((cat) => {
+                const active = categoryFilter === cat.id;
+                return (
+                  <motion.button
+                    key={cat.id}
+                    type="button"
+                    whileTap={reduced ? undefined : { scale: 0.96 }}
+                    onClick={() => setCategoryFilter(cat.id)}
+                    className={`relative px-3 py-1 rounded-lg text-xs font-medium ${
+                      active
+                        ? 'text-white'
+                        : 'bg-slate-200/70 dark:bg-white/10'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="pos-cat-pill"
+                        transition={reduced ? { duration: 0.01 } : MOTION_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10">{cat.name}</span>
+                  </motion.button>
+                );
+              })}
             </div>
           </div>
 
@@ -643,30 +675,34 @@ export const PosView: React.FC<PosViewProps> = ({
               const lvlId = effectiveWarehouse ? buildStockLevelId(effectiveWarehouse.id, p.id) : '';
               const avail = lvlId ? levelsMap.get(lvlId)?.quantity ?? 0 : 0;
               const price = pricingMode === 'wholesale' ? p.wholesalePrice : p.retailPrice;
+              const isLow = avail <= p.minStock;
               return (
-                <button
+                <motion.button
                   key={p.id}
                   type="button"
+                  whileHover={canHover && !reduced ? { y: -2, transition: { duration: 0.14, ease: MOTION_EASE } } : undefined}
+                  whileTap={reduced ? undefined : { scale: 0.97 }}
                   onClick={() => addProductToCart(p)}
-                  className="glass-panel rounded-2xl p-3 text-right hover:border-[#5B8DEF] transition flex flex-col justify-between gap-2"
+                  className="glass-panel rounded-2xl p-3 text-right hover:border-[#1CA88A] transition-colors flex flex-col justify-between gap-2"
                 >
                   <div>
                     <p className="text-sm font-bold line-clamp-2">{p.name}</p>
-                    <p className="text-[11px] font-mono-tabular text-slate-500">{p.sku}</p>
+                    <p className="text-[11px] font-mono-tabular text-slate-500 dark:text-[#B8D6CD]">{p.sku}</p>
                   </div>
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/70 dark:border-white/10">
-                    <span className="font-bold text-[#5B8DEF] tabular-nums">
+                    <span className="font-bold text-[#0F6B5B] dark:text-[#7FE0C7] tabular-nums">
                       {formatMoney(price, org.baseCurrency, lang)}
                     </span>
-                    <span className={`tabular-nums ${avail <= p.minStock ? 'text-amber-500' : 'text-slate-500'}`}>
+                    <span className={`tabular-nums inline-flex items-center gap-1 ${isLow ? 'text-amber-500 font-semibold' : 'text-slate-500 dark:text-[#B8D6CD]'}`}>
+                      {isLow && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
                       متاح: {avail}
                     </span>
                   </div>
-                </button>
+                </motion.button>
               );
             })}
             {visibleProducts.length === 0 && (
-              <div className="col-span-full glass-panel rounded-2xl p-8 text-center text-sm text-slate-500">
+              <div className="col-span-full glass-panel rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-[#B8D6CD]">
                 لا توجد منتجات متاحة. أضف منتجات من قسم المنتجات للبدء بالبيع.
               </div>
             )}
@@ -678,7 +714,7 @@ export const PosView: React.FC<PosViewProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4 text-[#5B8DEF]" />
+                <ShoppingCart className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
                 سلة الفاتورة ({cart.reduce((s, l) => s + l.quantity, 0)})
               </h2>
               {cart.length > 0 && (
@@ -699,7 +735,7 @@ export const PosView: React.FC<PosViewProps> = ({
             <select
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs"
             >
               <option value="">عميل نقدي (بدون حساب ذمم)</option>
               {customers.map((c) => (
@@ -716,67 +752,96 @@ export const PosView: React.FC<PosViewProps> = ({
                   اختر أصنافاً من القائمة أو امسح الباركود لإضافتها للفاتورة.
                 </p>
               ) : (
-                cart.map((line, idx) => {
-                  const unitP = line.variant
-                    ? pricingMode === 'wholesale'
-                      ? line.variant.wholesalePrice
-                      : line.variant.retailPrice
-                    : pricingMode === 'wholesale'
-                      ? line.product.wholesalePrice
-                      : line.product.retailPrice;
-                  return (
-                    <div
-                      key={`${line.product.id}_${line.variant?.id ?? ''}`}
-                      className="p-2.5 rounded-xl border border-slate-200 dark:border-white/10 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold truncate">
-                          {line.product.name}
-                          {line.variant ? ` (${line.variant.name})` : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setCart((prev) => prev.filter((_, i) => i !== idx))}
-                          className="text-red-500 p-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <button
+                <AnimatePresence initial={false} mode="popLayout">
+                  {cart.map((line, idx) => {
+                    const unitP = line.variant
+                      ? pricingMode === 'wholesale'
+                        ? line.variant.wholesalePrice
+                        : line.variant.retailPrice
+                      : pricingMode === 'wholesale'
+                        ? line.product.wholesalePrice
+                        : line.product.retailPrice;
+                    return (
+                      <motion.div
+                        key={`${line.product.id}_${line.variant?.id ?? ''}`}
+                        layout={!reduced}
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          scale: 1,
+                          transition: { duration: reduced ? 0.01 : 0.22, ease: MOTION_EASE },
+                        }}
+                        exit={
+                          reduced
+                            ? { opacity: 0, transition: { duration: 0.01 } }
+                            : { opacity: 0, scale: 0.94, x: lang === 'ar' ? -14 : 14, transition: { duration: 0.16 } }
+                        }
+                        className="p-2.5 rounded-xl border border-slate-200 dark:border-white/10 space-y-1.5 bg-white/40 dark:bg-white/[0.02]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold truncate">
+                            {line.product.name}
+                            {line.variant ? ` (${line.variant.name})` : ''}
+                          </span>
+                          <motion.button
                             type="button"
-                            onClick={() =>
-                              setCart((prev) =>
-                                prev
-                                  .map((l, i) => (i === idx ? { ...l, quantity: l.quantity - 1 } : l))
-                                  .filter((l) => l.quantity > 0),
-                              )
-                            }
-                            className="p-1 rounded-lg border border-slate-300 dark:border-white/15"
+                            whileTap={reduced ? undefined : { scale: 0.88 }}
+                            aria-label="إزالة الصنف"
+                            onClick={() => setCart((prev) => prev.filter((_, i) => i !== idx))}
+                            className="text-red-500 p-1"
                           >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="w-7 text-center font-bold tabular-nums">{line.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCart((prev) =>
-                                prev.map((l, i) => (i === idx ? { ...l, quantity: l.quantity + 1 } : l)),
-                              )
-                            }
-                            className="p-1 rounded-lg border border-slate-300 dark:border-white/15"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </motion.button>
                         </div>
-                        <span className="tabular-nums font-bold">
-                          {formatMoney(unitP * line.quantity, currency, lang)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <motion.button
+                              type="button"
+                              whileTap={reduced ? undefined : { scale: 0.88 }}
+                              aria-label="إنقاص الكمية"
+                              onClick={() =>
+                                setCart((prev) =>
+                                  prev
+                                    .map((l, i) => (i === idx ? { ...l, quantity: l.quantity - 1 } : l))
+                                    .filter((l) => l.quantity > 0),
+                                )
+                              }
+                              className="p-1 rounded-lg border border-slate-300 dark:border-white/15"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </motion.button>
+                            <motion.span
+                              key={line.quantity}
+                              initial={reduced ? undefined : { scale: 1.18 }}
+                              animate={{ scale: 1 }}
+                              transition={{ duration: 0.14 }}
+                              className="w-7 text-center font-bold tabular-nums inline-block"
+                            >
+                              {line.quantity}
+                            </motion.span>
+                            <motion.button
+                              type="button"
+                              whileTap={reduced ? undefined : { scale: 0.88 }}
+                              aria-label="زيادة الكمية"
+                              onClick={() =>
+                                setCart((prev) =>
+                                  prev.map((l, i) => (i === idx ? { ...l, quantity: l.quantity + 1 } : l)),
+                                )
+                              }
+                              className="p-1 rounded-lg border border-slate-300 dark:border-white/15"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </motion.button>
+                          </div>
+                          <span className="tabular-nums font-bold">
+                            {formatMoney(unitP * line.quantity, currency, lang)}
+                          </span>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               )}
             </div>
 
@@ -789,7 +854,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 max={maxDiscountPercent}
                 value={invoiceDiscountPct}
                 onChange={(e) => setInvoiceDiscountPct(Math.max(0, Number(e.target.value)))}
-                className="w-20 rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2 py-1 text-xs tabular-nums"
+                className="w-20 rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2 py-1 text-xs tabular-nums"
               />
             </div>
 
@@ -801,7 +866,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   <select
                     value={selectedPayMethodId || activeMethods[0]?.id || ''}
                     onChange={(e) => setSelectedPayMethodId(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-1.5 text-xs"
+                    className="flex-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2 py-1.5 text-xs"
                   >
                     {activeMethods.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -815,7 +880,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={payAmountInput}
                     onChange={(e) => setPayAmountInput(e.target.value)}
                     placeholder={String(cartTotals.remaining)}
-                    className="w-24 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2 py-1.5 text-xs tabular-nums"
+                    className="w-24 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2 py-1.5 text-xs tabular-nums"
                   />
                   <button
                     type="button"
@@ -849,7 +914,11 @@ export const PosView: React.FC<PosViewProps> = ({
             <div className="space-y-1 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-500">المجموع:</span>
-                <span className="tabular-nums">{formatMoney(cartTotals.subtotal, currency, lang)}</span>
+                <AnimatedNumber
+                  value={cartTotals.subtotal}
+                  durationMs={280}
+                  formatter={(v) => formatMoney(v, currency, lang)}
+                />
               </div>
               {cartTotals.discountTotal > 0 && (
                 <div className="flex justify-between text-emerald-500">
@@ -865,38 +934,45 @@ export const PosView: React.FC<PosViewProps> = ({
               )}
               <div className="flex justify-between text-base font-extrabold pt-1">
                 <span>الإجمالي النهائي:</span>
-                <span className="tabular-nums text-[#5B8DEF]">
-                  {formatMoney(cartTotals.grandTotal, currency, lang)}
-                </span>
+                <AnimatedNumber
+                  value={cartTotals.grandTotal}
+                  durationMs={300}
+                  formatter={(v) => formatMoney(v, currency, lang)}
+                  className="text-[#0F6B5B] dark:text-[#7FE0C7]"
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <MotionButton
                 type="button"
                 disabled={submitting || cart.length === 0}
                 onClick={() => handleCompleteCheckout(true)}
-                className="py-3 rounded-xl bg-[#5B8DEF] text-white text-xs font-bold hover:bg-[#4a7de0] disabled:opacity-50 flex items-center justify-center gap-1.5"
+                className="py-3 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-bold hover:opacity-95 shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {payments.length > 0 ? 'إتمام الدفع المقسم' : 'دفع نقدي فوري'}
-              </button>
-              <button
+              </MotionButton>
+              <MotionButton
                 type="button"
                 disabled={submitting || cart.length === 0 || !customerId}
                 onClick={() => handleCompleteCheckout(false)}
                 className="py-3 rounded-xl border border-amber-500/40 text-amber-600 dark:text-amber-400 text-xs font-bold disabled:opacity-40"
               >
                 تسجيل آجل (ذمم)
-              </button>
+              </MotionButton>
             </div>
           </div>
         </div>
       </div>
 
       {/* Unknown Barcode Quick-Register Prompt */}
-      {unknownBarcode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(unknownBarcode)}
+        onClose={() => setUnknownBarcode(null)}
+        ariaLabel="باركود غير مسجل"
+      >
+        {unknownBarcode && (
           <div className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-3">
             <h3 className="text-base font-bold">باركود غير مسجل: {unknownBarcode}</h3>
             {canQuickAddProduct ? (
@@ -925,31 +1001,35 @@ export const PosView: React.FC<PosViewProps> = ({
                   >
                     إلغاء
                   </button>
-                  <button type="submit" className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1">
+                  <MotionButton type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1">
                     <UserPlus className="w-3.5 h-3.5" />
                     حفظ وإضافة للسلة
-                  </button>
+                  </MotionButton>
                 </div>
               </form>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-red-500">هذا الباركود غير معرف في الكتالوج، وصلاحياتك لا تسمح بإضافة منتجات جديدة.</p>
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setUnknownBarcode(null)}
-                  className="w-full py-2 rounded-xl bg-[#5B8DEF] text-white text-xs"
+                  className="w-full py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs"
                 >
                   حسناً
-                </button>
+                </MotionButton>
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       {/* Close Shift Modal */}
-      {showCloseShiftModal && openSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(showCloseShiftModal && openSession)}
+        onClose={() => setShowCloseShiftModal(false)}
+        ariaLabel="إغلاق وردية الصندوق وجرد النقدية"
+      >
+        {openSession && (
           <div className="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 className="text-base font-bold">إغلاق وردية الصندوق وجرد النقدية</h3>
             <div className="text-xs space-y-1 bg-slate-200/50 dark:bg-white/5 p-3 rounded-xl">
@@ -980,17 +1060,17 @@ export const PosView: React.FC<PosViewProps> = ({
               <button type="button" onClick={() => setShowCloseShiftModal(false)} className="px-3 py-2 rounded-xl border text-xs">
                 إلغاء
               </button>
-              <button
+              <MotionButton
                 type="button"
                 onClick={handleCloseCashSession}
-                className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold"
               >
                 اعتماد الإغلاق
-              </button>
+              </MotionButton>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       <CameraScannerModal
         isOpen={cameraOpen}

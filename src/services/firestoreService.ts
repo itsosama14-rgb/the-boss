@@ -60,8 +60,8 @@ export function makeId(prefix: string): string {
 }
 
 export const DEFAULT_DESIGN_CONFIG: DesignConfig = {
-  primaryColor: '#101B35',
-  accentColor: '#5B8DEF',
+  primaryColor: '#0B1D17',
+  accentColor: '#1CA88A',
   surfaceOpacity: 78,
   glassBlurPx: 18,
   cornerRadiusPx: 16,

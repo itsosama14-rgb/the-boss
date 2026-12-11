@@ -24,6 +24,8 @@ import type {
   UserProfile,
 } from '../types/manager';
 import { BUSINESS_TYPES, CURRENCY_CATALOG } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { AnimatedAlertBanner, MotionButton } from './MotionPrimitives';
 
 interface SettingsViewProps {
   org: Organization;
@@ -167,28 +169,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Settings className="w-6 h-6 text-[#5B8DEF]" />
-            الإعدادات الشاملة والتخصيص
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            إعدادات الحساب، المنشأة، الضرائب، طرق الدفع، التصميم المباشر، الأمان، والنسخ الاحتياطي
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.settings.glassTint} ${SECTION_ICON_COLORS.settings.iconText} flex items-center justify-center shrink-0`}>
+            <Settings className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">الإعدادات الشاملة والتخصيص</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              إعدادات الحساب، المنشأة، الضرائب، طرق الدفع، التصميم المباشر، الأمان، والنسخ الاحتياطي
+            </p>
+          </div>
         </div>
 
-        <button
+        <MotionButton
           type="button"
           onClick={onOpenLivePreview}
-          className="px-4 py-2.5 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-2 hover:bg-[#4a7de0]"
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition"
         >
           <Eye className="w-4 h-4" />
           فتح نافذة المعاينة المباشرة وتعديل التصميم
-        </button>
+        </MotionButton>
       </div>
 
-      {errorMsg && <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">{errorMsg}</div>}
-      {statusMsg && <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">{statusMsg}</div>}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Account & Organization & Tax */}
@@ -196,37 +200,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h2 className="text-base font-bold">إعدادات الحساب والمنشأة والضرائب</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="block text-slate-500 mb-1">اسم المستخدم</label>
-              <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">اسم المستخدم</label>
+              <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">اسم المنشأة</label>
-              <input type="text" value={orgName} disabled={!canManageSettings} onChange={(e) => setOrgName(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">اسم المنشأة</label>
+              <input type="text" value={orgName} disabled={!canManageSettings} onChange={(e) => setOrgName(e.target.value)} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">نوع النشاط التجاري</label>
-              <select value={businessType} disabled={!canManageSettings} onChange={(e) => setBusinessType(e.target.value as BusinessType)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">نوع النشاط التجاري</label>
+              <select value={businessType} disabled={!canManageSettings} onChange={(e) => setBusinessType(e.target.value as BusinessType)} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
                 {BUSINESS_TYPES.map((bt) => <option key={bt.key} value={bt.key}>{bt.ar}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">العملة الأساسية</label>
-              <select value={baseCurrency} disabled={!canManageSettings} onChange={(e) => setBaseCurrency(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">العملة الأساسية</label>
+              <select value={baseCurrency} disabled={!canManageSettings} onChange={(e) => setBaseCurrency(e.target.value)} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
                 {CURRENCY_CATALOG.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.nameAr}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">نسبة الضريبة الافتراضية (%)</label>
-              <input type="number" step="0.1" disabled={!canManageSettings} value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums" />
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">نسبة الضريبة الافتراضية (%)</label>
+              <input type="number" step="0.1" disabled={!canManageSettings} value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">اللغة والمظهر</label>
+              <label className="block text-slate-600 dark:text-[#B8D6CD] mb-1">اللغة والمظهر</label>
               <div className="flex gap-2">
-                <select value={lang} onChange={(e) => onChangeLang(e.target.value as AppLang)} className="flex-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-2 text-xs">
+                <select value={lang} onChange={(e) => onChangeLang(e.target.value as AppLang)} className="flex-1 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white dark:bg-[#0B1D17] px-2 py-2 text-xs">
                   <option value="ar">العربية (RTL)</option>
                   <option value="en">English (LTR)</option>
                 </select>
-                <select value={theme} onChange={(e) => onChangeTheme(e.target.value as ThemeMode)} className="flex-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-2 text-xs">
+                <select value={theme} onChange={(e) => onChangeTheme(e.target.value as ThemeMode)} className="flex-1 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white dark:bg-[#0B1D17] px-2 py-2 text-xs">
                   <option value="dark">داكن</option>
                   <option value="light">فاتح</option>
                   <option value="system">تلقائي</option>
@@ -236,35 +240,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <label className="flex items-center gap-2 text-xs cursor-pointer">
-            <input type="checkbox" checked={mfaPref} onChange={(e) => setMfaPref(e.target.checked)} />
-            <ShieldCheck className="w-4 h-4 text-[#5B8DEF]" />
+            <input type="checkbox" checked={mfaPref} onChange={(e) => setMfaPref(e.target.checked)} className="accent-[#1CA88A]" />
+            <ShieldCheck className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
             <span>تفعيل تفضيل التحقق الإضافي والأمان الصارم للجلسة</span>
           </label>
 
-          <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold">
+          <MotionButton type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
             {saving ? 'جارٍ الحفظ...' : 'حفظ الإعدادات'}
-          </button>
+          </MotionButton>
         </form>
 
         {/* Payment Methods & Quick Links */}
         <div className="lg:col-span-6 space-y-6">
           <div className="glass-panel rounded-2xl p-5 space-y-3">
             <h2 className="text-base font-bold">طرق الدفع المفعلة</h2>
-            <p className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD]">
               ملاحظة: طرق الدفع المحلية (بنك فلسطين، جوال باي، بال باي) تعمل حالياً كطرق تسجيل مرجعية في الفواتير دون ربط بوابة بنكية حية لعدم توفر مفاتيح API رسمية.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {paymentMethods.map((pm) => (
-                <label key={pm.id} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs cursor-pointer">
+                <label key={pm.id} className="flex items-center justify-between p-2.5 rounded-xl border border-[#0F6B5B]/15 dark:border-[#7FE0C7]/12 text-xs cursor-pointer">
                   <span>{pm.nameAr}</span>
-                  <input type="checkbox" checked={pm.isActive} onChange={() => handleTogglePaymentMethod(pm)} />
+                  <input type="checkbox" checked={pm.isActive} onChange={() => handleTogglePaymentMethod(pm)} className="accent-[#1CA88A]" />
                 </label>
               ))}
             </div>
             {canManageSettings && (
               <form onSubmit={handleAddCustomPayment} className="flex gap-2 pt-2">
-                <input type="text" value={customPmName} onChange={(e) => setCustomPmName(e.target.value)} placeholder="إضافة طريقة دفع مخصصة (مثال: محفظة محلية)" className="flex-1 rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-xs" />
-                <button type="submit" className="px-3 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1">
+                <input type="text" value={customPmName} onChange={(e) => setCustomPmName(e.target.value)} placeholder="إضافة طريقة دفع مخصصة (مثال: محفظة محلية)" className="flex-1 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs" />
+                <button type="submit" className="px-3 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1 shadow-sm hover:opacity-95 transition">
                   <Plus className="w-3.5 h-3.5" />
                   إضافة
                 </button>
@@ -276,23 +280,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="glass-panel rounded-2xl p-5 space-y-4">
             <h2 className="text-base font-bold">النسخ الاحتياطي والاستعادة والاختصارات</h2>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={handleExportBackup} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5">
+              <MotionButton type="button" onClick={handleExportBackup} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition">
                 <Download className="w-4 h-4" />
                 تصدير نسخة احتياطية (JSON)
-              </button>
+              </MotionButton>
               {canManageSettings && (
-                <label className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="w-4 h-4" />
+                <label className="px-4 py-2 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">
+                  <Upload className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
                   استعادة من JSON
                   <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
                 </label>
               )}
             </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-white/10 text-xs">
-              <button type="button" onClick={() => onNavigate('stores')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15">إعدادات المتاجر والفروع</button>
-              <button type="button" onClick={() => onNavigate('accounting')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15">إعدادات العملات</button>
-              <button type="button" onClick={() => onNavigate('employees')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15">الموظفون وسجل التدقيق</button>
-              <button type="button" onClick={() => onNavigate('devices')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15">إعدادات الأجهزة</button>
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-[#0F6B5B]/15 dark:border-[#7FE0C7]/12 text-xs">
+              <button type="button" onClick={() => onNavigate('stores')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">إعدادات المتاجر والفروع</button>
+              <button type="button" onClick={() => onNavigate('accounting')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">إعدادات العملات</button>
+              <button type="button" onClick={() => onNavigate('employees')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">الموظفون وسجل التدقيق</button>
+              <button type="button" onClick={() => onNavigate('devices')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">إعدادات الأجهزة</button>
             </div>
           </div>
         </div>

@@ -3,6 +3,8 @@ import JsBarcode from 'jsbarcode';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { Camera, Printer, ScanBarcode, X } from 'lucide-react';
 import { formatMoney } from '../utils/i18n';
+import { UTILITY_ICON_COLORS } from '../utils/iconColors';
+import { MotionButton, MotionModal } from './MotionPrimitives';
 
 interface BarcodeSvgProps {
   code: string;
@@ -92,14 +94,14 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
 }) => {
   const [copies, setCopies] = useState(6);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <MotionModal isOpen={isOpen} onClose={onClose} ariaLabel="طباعة ملصقات الباركود">
       <div className="glass-panel rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between no-print">
-          <h3 className="text-lg font-bold flex items-center gap-2">
-            <Printer className="w-5 h-5 text-[#5B8DEF]" />
+          <h3 className="text-lg font-bold flex items-center gap-2.5">
+            <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${UTILITY_ICON_COLORS.print.glassTint} ${UTILITY_ICON_COLORS.print.iconText} flex items-center justify-center`}>
+              <Printer className="w-5 h-5 relative z-10" />
+            </span>
             طباعة ملصقات الباركود
           </h3>
           <button
@@ -124,17 +126,17 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
               max={60}
               value={copies}
               onChange={(e) => setCopies(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
-              className="w-20 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-1.5 text-sm tabular-nums"
+              className="w-20 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-1.5 text-sm tabular-nums"
             />
           </div>
-          <button
+          <MotionButton
             type="button"
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold flex items-center gap-2"
+            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition"
           >
             <Printer className="w-4 h-4" />
             طباعة الملصقات الآن
-          </button>
+          </MotionButton>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-white text-black p-4 rounded-xl border border-slate-200">
@@ -154,7 +156,7 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
           ))}
         </div>
       </div>
-    </div>
+    </MotionModal>
   );
 };
 
@@ -219,14 +221,19 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     };
   }, [isOpen, onClose, onDetected]);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+    <MotionModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="bg-black/65 backdrop-blur-[2px]"
+      ariaLabel="مسح الباركود بالكاميرا"
+    >
       <div className="glass-panel rounded-2xl max-w-md w-full p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold flex items-center gap-2">
-            <Camera className="w-5 h-5 text-[#5B8DEF]" />
+          <h3 className="text-base font-bold flex items-center gap-2.5">
+            <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${UTILITY_ICON_COLORS.barcode.glassTint} ${UTILITY_ICON_COLORS.barcode.iconText} flex items-center justify-center`}>
+              <Camera className="w-4 h-4 relative z-10" />
+            </span>
             مسح الباركود بالكاميرا
           </h3>
           <button
@@ -267,17 +274,17 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder="أو امسح بماسح USB / أدخل الرمز يدوياً..."
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-xs font-mono-tabular"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/85 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-xs font-mono-tabular"
             />
           </div>
-          <button
+          <MotionButton
             type="submit"
-            className="px-3.5 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold"
           >
             تطبيق
-          </button>
+          </MotionButton>
         </form>
       </div>
-    </div>
+    </MotionModal>
   );
 };

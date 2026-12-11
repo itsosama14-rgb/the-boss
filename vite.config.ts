@@ -18,8 +18,8 @@ export default defineConfig(() => {
           name: 'MANAGER — إدارة الأعمال والمتاجر',
           short_name: 'MANAGER',
           description: 'منصة MANAGER المتكاملة لإدارة المتاجر والفروع ونقاط البيع والمخزون والمحاسبة والعمل دون اتصال.',
-          theme_color: '#101B35',
-          background_color: '#101B35',
+          theme_color: '#0B1D17',
+          background_color: '#0B1D17',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -100,9 +100,13 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
+    },
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'react-dom/client', 'motion/react', 'lucide-react'],
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

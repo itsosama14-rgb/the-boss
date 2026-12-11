@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Eye, RefreshCw, Search, WifiOff } from 'lucide-react';
+import { Bell, Eye, KeyRound, Moon, RefreshCw, Search, Sun, WifiOff } from 'lucide-react';
+import { motion, MotionConfig } from 'motion/react';
 import { auth, logOut, testConnection } from './lib/firebase';
+import { SECTION_ICON_COLORS, UTILITY_ICON_COLORS } from './utils/iconColors';
 import {
   commitAtomicBatchWrites,
   DEFAULT_DESIGN_CONFIG,
@@ -58,8 +60,10 @@ import type {
   Warehouse,
 } from './types/manager';
 import { detectOfflineSaleConflict, markSyncItemRetry } from './utils/offlineSyncLogic';
+import { getNavigationDirection } from './utils/motionPresets';
 import { type AtomicCheckoutResult } from './utils/posLogic';
 import { canAccessSection, hasPermission } from './utils/rbac';
+import { PageTransition, WorkspaceSkeleton } from './components/MotionPrimitives';
 
 import { AccountingView } from './components/AccountingView';
 import { AppGlassySidebar } from './components/AppGlassySidebar';
@@ -69,6 +73,7 @@ import { DashboardView } from './components/DashboardView';
 import { DevicesSyncView } from './components/DevicesSyncView';
 import { EmployeesRolesView } from './components/EmployeesRolesView';
 import { ExpensesView } from './components/ExpensesView';
+import { GlassyPinModal } from './components/GlassyPinModal';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { InventoryView } from './components/InventoryView';
 import { LivePreviewWindow } from './components/LivePreviewWindow';
@@ -129,12 +134,22 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [lang, setLang] = useState<AppLang>('ar');
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
+  const [navDirection, setNavDirection] = useState<1 | -1>(1);
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [activeCashier, setActiveCashier] = useState<EmployeeProfile | null>(null);
 
+  const handleNavigateSection = useCallback(
+    (nextSection: NavSectionId) => {
+      setNavDirection(getNavigationDirection(activeSection, nextSection));
+      setActiveSection(nextSection);
+    },
+    [activeSection],
+  );
+
   const [showNewOrgWizard, setShowNewOrgWizard] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
   const [livePreviewDesignOverride, setLivePreviewDesignOverride] = useState<DesignConfig | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
@@ -414,34 +429,34 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#101B35]">
-        <div className="glass-panel rounded-2xl px-6 py-4 text-sm font-medium">
-          جارٍ تهيئة منصة MANAGER...
-        </div>
-      </div>
+      <MotionConfig reducedMotion="user">
+        <WorkspaceSkeleton label="جارٍ تهيئة منصة MANAGER..." />
+      </MotionConfig>
     );
   }
 
   // Gate 1: Auth & Email Verification
   if (!currentUser || !currentUser.emailVerified) {
     return (
-      <AuthView
-        currentUser={currentUser}
-        theme={theme}
-        lang={lang}
-        onChangeTheme={handleChangeTheme}
-        onChangeLang={handleChangeLang}
-        onRefreshVerification={async () => {
-          if (auth.currentUser) {
-            await auth.currentUser.reload();
-            setCurrentUser({ ...auth.currentUser } as User);
-            if (auth.currentUser.emailVerified) {
-              await bootstrapUser();
+      <MotionConfig reducedMotion="user">
+        <AuthView
+          currentUser={currentUser}
+          theme={theme}
+          lang={lang}
+          onChangeTheme={handleChangeTheme}
+          onChangeLang={handleChangeLang}
+          onRefreshVerification={async () => {
+            if (auth.currentUser) {
+              await auth.currentUser.reload();
+              setCurrentUser({ ...auth.currentUser } as User);
+              if (auth.currentUser.emailVerified) {
+                await bootstrapUser();
+              }
             }
-          }
-        }}
-        onSignOut={logOut}
-      />
+          }}
+          onSignOut={logOut}
+        />
+      </MotionConfig>
     );
   }
 
@@ -469,23 +484,21 @@ export default function App() {
 
   if (loadingWorkspace && !bundle) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#101B35]">
-        <div className="glass-panel rounded-2xl px-6 py-4 text-sm font-medium">
-          جارٍ تحميل بيانات المنشأة الفعلية...
-        </div>
-      </div>
+      <MotionConfig reducedMotion="user">
+        <WorkspaceSkeleton label="جارٍ تحميل بيانات المنشأة الفعلية..." />
+      </MotionConfig>
     );
   }
 
   if (workspaceError && !bundle) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#101B35] p-6">
+      <div className="min-h-screen flex items-center justify-center bg-[#F3FAF7] dark:bg-[#0B1D17] p-6">
         <div className="glass-panel max-w-md w-full rounded-2xl p-6 space-y-4 text-center">
           <p className="text-sm text-red-500 font-semibold">{workspaceError}</p>
           <button
             type="button"
             onClick={bootstrapUser}
-            className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold hover:brightness-110 transition"
           >
             إعادة المحاولة
           </button>
@@ -510,10 +523,11 @@ export default function App() {
   const currentSec = ensureSectionAllowed(activeSection);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-[#101B35] text-slate-900 dark:text-white flex flex-col md:flex-row">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen ambient-workspace-bg text-slate-900 dark:text-white flex flex-col md:flex-row">
       <AppGlassySidebar
         activeSection={currentSec}
-        onSelectSection={(sec) => setActiveSection(sec)}
+        onSelectSection={handleNavigateSection}
         lang={lang}
         theme={theme}
         onChangeTheme={handleChangeTheme}
@@ -540,26 +554,31 @@ export default function App() {
         }}
         onSelectBranch={(bid) => setSelectedBranchId(bid)}
         onOpenNewOrgWizard={() => setShowNewOrgWizard(true)}
+        onOpenGlobalSearch={() => setShowSearchModal(true)}
         unreadNotificationsCount={unreadNotificationsCount}
+        isOnline={isOnline}
         onLogout={logOut}
         sidebarStyle={designCfg.sidebarStyle}
       />
 
-      <main className="flex-1 min-w-0 p-4 md:p-6 pb-24 md:pb-8 space-y-5">
+      <main className="flex-1 min-w-0 overflow-x-clip p-4 md:p-6 pb-24 md:pb-8 space-y-5">
         {/* Top Workspace Bar: Search + Live Preview Window + Offline Sync Status */}
         <header className="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.99 }}
               onClick={() => setShowSearchModal(true)}
-              className="w-full max-w-md flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white/70 dark:bg-[#101B35]/50 text-xs text-slate-500 dark:text-[#C5CBD6] hover:border-[#5B8DEF] transition"
+              className="w-full max-w-md flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/75 dark:bg-[#0B1D17]/55 text-xs text-slate-600 dark:text-[#B8D6CD] hover:border-[#1CA88A] transition"
             >
               <span className="flex items-center gap-2">
-                <Search className="w-3.5 h-3.5 text-[#5B8DEF]" />
+                <span className={`w-6 h-6 rounded-lg ios-glass-icon ${UTILITY_ICON_COLORS.search.glassTint} ${UTILITY_ICON_COLORS.search.iconText} flex items-center justify-center shrink-0`}>
+                  <Search className="w-3.5 h-3.5 relative z-10" />
+                </span>
                 بحث شامل في المنتجات، الفواتير، العملاء...
               </span>
               <span className="font-mono-tabular text-[10px] opacity-70">Ctrl+K</span>
-            </button>
+            </motion.button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -570,30 +589,76 @@ export default function App() {
               </span>
             )}
             {syncQueue.length > 0 && (
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={() => void handleSyncQueue()}
-                className="px-3 py-1.5 rounded-xl bg-[#5B8DEF]/15 text-[#5B8DEF] text-xs font-semibold flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-xs font-semibold flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 مزامنة ({syncQueue.length})
-              </button>
+              </motion.button>
             )}
-            <button
+            <motion.button
               type="button"
-              onClick={() => setShowLivePreview(true)}
-              className="px-3 py-1.5 rounded-xl border border-[#5B8DEF]/40 text-[#5B8DEF] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#5B8DEF]/10 transition"
+              whileTap={{ scale: 0.94 }}
+              aria-label="الإشعارات"
+              title="مركز الإشعارات"
+              onClick={() => handleNavigateSection('notifications')}
+              className={`relative w-8 h-8 rounded-xl ios-glass-icon ${SECTION_ICON_COLORS.notifications.glassTint} ${SECTION_ICON_COLORS.notifications.iconText} flex items-center justify-center hover:scale-105 transition`}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <Bell className="w-4 h-4 relative z-10" />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[10px] font-mono-tabular flex items-center justify-center">
+                  {unreadNotificationsCount}
+                </span>
+              )}
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              aria-label="تبديل المظهر"
+              title="تبديل الوضع الليلي والنهاري"
+              onClick={() => void handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
+              className={`w-8 h-8 rounded-xl ios-glass-icon ${
+                theme === 'dark'
+                  ? '!bg-amber-400/16 !border-amber-400/35 text-amber-300'
+                  : '!bg-indigo-500/12 !border-indigo-500/30 text-indigo-700'
+              } flex items-center justify-center hover:scale-105 transition`}
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 relative z-10" /> : <Moon className="w-4 h-4 relative z-10" />}
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setShowPinModal(true)}
+              className="px-3 py-1.5 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-[#0F6B5B]/25 transition whitespace-nowrap"
+            >
+              <span className={`w-6 h-6 rounded-lg ios-glass-icon ${UTILITY_ICON_COLORS.pin.glassTint} ${UTILITY_ICON_COLORS.pin.iconText} flex items-center justify-center shrink-0`}>
+                <KeyRound className="w-3.5 h-3.5 relative z-10" />
+              </span>
+              {activeCashier ? `الكاشير: ${activeCashier.name}` : 'تبديل الموظف (PIN)'}
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setShowLivePreview(true)}
+              className="px-3 py-1.5 rounded-xl border border-fuchsia-500/35 text-fuchsia-700 dark:text-fuchsia-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-fuchsia-500/10 transition whitespace-nowrap"
+            >
+              <span className="w-6 h-6 rounded-lg ios-glass-icon-active bg-gradient-to-br from-fuchsia-400 via-fuchsia-600 to-purple-800 flex items-center justify-center shrink-0">
+                <Eye className="w-3.5 h-3.5 text-white relative z-10" />
+              </span>
               المعاينة المباشرة للتصميم
-            </button>
+            </motion.button>
           </div>
         </header>
 
-        {/* Active Section */}
-        {currentSec === 'dashboard' && (
+        {/* Active Section with Framer Motion directional reveal (380ms) */}
+        <PageTransition pageKey={currentSec} direction={navDirection} lang={lang} className="w-full">
+            {currentSec === 'dashboard' && (
           <DashboardView
             org={org}
+            actorName={actorName}
             lang={lang}
             stores={bundle.stores}
             branches={bundle.branches}
@@ -612,7 +677,7 @@ export default function App() {
             selectedStoreId={selectedStoreId}
             selectedBranchId={selectedBranchId}
             isOnline={isOnline}
-            onNavigate={setActiveSection}
+            onNavigate={handleNavigateSection}
             onSyncNow={() => handleSyncQueue()}
           />
         )}
@@ -894,7 +959,7 @@ export default function App() {
             cashSessions={bundle.cashSessions}
             devices={bundle.devices}
             syncQueue={syncQueue}
-            onNavigate={setActiveSection}
+            onNavigate={handleNavigateSection}
             onReload={reloadCurrentOrg}
           />
         )}
@@ -912,10 +977,11 @@ export default function App() {
             onChangeTheme={handleChangeTheme}
             onChangeLang={handleChangeLang}
             onOpenLivePreview={() => setShowLivePreview(true)}
-            onNavigate={setActiveSection}
+            onNavigate={handleNavigateSection}
             onReload={reloadCurrentOrg}
           />
         )}
+        </PageTransition>
       </main>
 
       {/* Global Search Modal */}
@@ -931,7 +997,7 @@ export default function App() {
         employees={bundle.employees}
         stores={bundle.stores}
         branches={bundle.branches}
-        onNavigate={setActiveSection}
+        onNavigate={handleNavigateSection}
       />
 
       {/* Live Preview & Visual Element Editor */}
@@ -950,6 +1016,19 @@ export default function App() {
         onReload={reloadCurrentOrg}
       />
 
+      {/* Glassy Employee PIN Switcher Modal (V15) */}
+      <GlassyPinModal
+        isOpen={showPinModal}
+        onClose={() => setShowPinModal(false)}
+        orgId={org.id}
+        actorUid={currentUser.uid}
+        actorName={actorName}
+        employees={bundle.employees}
+        activeCashier={activeCashier}
+        onSuccess={(emp) => setActiveCashier(emp)}
+        onReload={reloadCurrentOrg}
+      />
+
       {/* Permanent Floating AI Assistant */}
       <ManagerAiWidget
         org={org}
@@ -963,8 +1042,9 @@ export default function App() {
         purchases={bundle.purchases}
         customers={bundle.customers}
         suppliers={bundle.suppliers}
-        onNavigate={setActiveSection}
+        onNavigate={handleNavigateSection}
       />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

@@ -12,6 +12,8 @@ import type {
   Store,
 } from '../types/manager';
 import { ALL_PERMISSIONS, BUILT_IN_ROLES } from '../utils/rbac';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { GlassyPinVerification } from './GlassyPinModal';
 
 interface EmployeesRolesViewProps {
   org: Organization;
@@ -59,10 +61,6 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
   // Custom Role form
   const [roleNameAr, setRoleNameAr] = useState('');
   const [rolePerms, setRolePerms] = useState<PermissionKey[]>(['pos.sell', 'sales.view']);
-
-  // Cashier PIN quick login
-  const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id ?? '');
-  const [pinAttempt, setPinAttempt] = useState('');
 
   const handleRoleSelectChange = (nextKey: string) => {
     setRoleKey(nextKey);
@@ -180,75 +178,19 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
     }
   };
 
-  const handleVerifyCashierPin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setStatusMsg('');
-    const emp = employees.find((x) => x.id === (selectedEmpId || employees[0]?.id));
-    if (!emp) {
-      setErrorMsg('يرجى اختيار الموظف.');
-      return;
-    }
-    if (!emp.pinHash || !emp.pinSalt) {
-      setErrorMsg('لم يتم تعيين رمز PIN لهذا الموظف بعد.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await authFetch('/api/pin/verify', {
-        method: 'POST',
-        body: JSON.stringify({
-          employeeId: emp.id,
-          pin: pinAttempt,
-          pinHash: emp.pinHash,
-          pinSalt: emp.pinSalt,
-          failedAttempts: emp.failedPinAttempts,
-          lockedUntil: emp.lockedUntil,
-          isActive: emp.isActive,
-        }),
-      });
-      const result = (await res.json()) as {
-        ok: boolean;
-        errorAr?: string;
-        nextFailedAttempts: number;
-        nextLockedUntil: string | null;
-      };
-
-      // Persist failed attempts / lockout state
-      await saveOrgDoc(
-        org.id,
-        'employees',
-        {
-          ...emp,
-          failedPinAttempts: result.nextFailedAttempts,
-          lockedUntil: result.nextLockedUntil,
-        },
-        false,
-      );
-      await onReload();
-
-      if (!result.ok) {
-        setErrorMsg(result.errorAr || 'فشل التحقق من الرمز.');
-        return;
-      }
-      onSwitchCashierSession(emp);
-      setPinAttempt('');
-      setStatusMsg(`تم تفعيل جلسة الموظف (${emp.name}) بنجاح.`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'حدث خطأ أثناء التحقق من رمز PIN.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">الموظفون والصلاحيات والأمان</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            إدارة المحاسبين والكاشير والأدوار المخصصة وتشفير رموز PIN وسجل التدقيق
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.employees.glassTint} ${SECTION_ICON_COLORS.employees.iconText} flex items-center justify-center shrink-0`}>
+            <Shield className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">الموظفون والصلاحيات والأمان</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              إدارة المحاسبين والكاشير والأدوار المخصصة وتشفير رموز PIN وسجل التدقيق
+            </p>
+          </div>
         </div>
         {activeCashier && (
           <div className="flex items-center gap-2 text-xs">
@@ -256,7 +198,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
             <button
               type="button"
               onClick={() => onSwitchCashierSession(null)}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15"
+              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 hover:border-[#1CA88A]/50 transition"
             >
               العودة لجلسة المالك
             </button>
@@ -265,7 +207,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#172544] w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#0F3D36]/80 w-fit">
         {(
           [
             { id: 'employees', label: `الموظفون (${employees.length})`, icon: UserCheck },
@@ -281,7 +223,9 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
               type="button"
               onClick={() => setTab(t.id)}
               className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
-                tab === t.id ? 'bg-[#5B8DEF] text-white' : 'text-slate-700 dark:text-[#C5CBD6]'
+                tab === t.id
+                  ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white shadow-sm'
+                  : 'text-slate-700 dark:text-[#B8D6CD] hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -306,7 +250,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleAddEmployee} className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-3 h-fit">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-[#5B8DEF]" />
+              <UserPlus className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
               إضافة موظف / محاسب / كاشير
             </h2>
             <input
@@ -314,7 +258,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="الاسم الكامل"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -322,14 +266,14 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="البريد الإلكتروني"
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
               />
               <input
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="الهاتف"
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
               />
             </div>
 
@@ -337,7 +281,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
               <select
                 value={roleKey}
                 onChange={(e) => handleRoleSelectChange(e.target.value)}
-                className="col-span-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-xs"
+                className="col-span-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs"
               >
                 {roles.length > 0
                   ? roles.map((r) => (
@@ -357,7 +301,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
                 placeholder="PIN (4-8 أرقام)"
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2.5 py-2 text-xs"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2.5 py-2 text-xs"
               />
               <input
                 type="number"
@@ -367,7 +311,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
                 onChange={(e) => setMaxDiscountPercent(Number(e.target.value))}
                 placeholder="أقصى خصم %"
                 title="أقصى نسبة خصم مسموحة %"
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2.5 py-2 text-xs tabular-nums"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2.5 py-2 text-xs tabular-nums"
               />
             </div>
 
@@ -386,7 +330,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
                     }
                     className={`px-2.5 py-1 rounded-lg text-xs border ${
                       selectedStoreIds.includes(s.id)
-                        ? 'border-[#5B8DEF] bg-[#5B8DEF]/15'
+                        ? 'border-[#1CA88A] bg-[#1CA88A]/15'
                         : 'border-slate-300 dark:border-white/15'
                     }`}
                   >
@@ -440,7 +384,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0]"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
             >
               {saving ? 'جارٍ الحفظ والتشفير...' : 'حفظ الموظف'}
             </button>
@@ -448,13 +392,13 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
 
           <div className="lg:col-span-7 glass-panel rounded-2xl p-5 overflow-x-auto">
             {employees.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-[#C5CBD6] py-8 text-center">
+              <p className="text-sm text-slate-500 dark:text-[#B8D6CD] py-8 text-center">
                 لا يوجد موظفون مضافون حالياً. يمكنك إضافة كاشير أو محاسب من النموذج.
               </p>
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+                  <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                     <th className="py-2 text-right">الموظف</th>
                     <th className="py-2 text-right">الدور</th>
                     <th className="py-2 text-right">الصلاحيات</th>
@@ -502,7 +446,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
               value={roleNameAr}
               onChange={(e) => setRoleNameAr(e.target.value)}
               placeholder="اسم الدور (مثال: مراقب مبيعات مسائي)"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <div className="max-h-56 overflow-y-auto border border-slate-200 dark:border-white/10 rounded-xl p-2.5 space-y-1.5">
               {ALL_PERMISSIONS.map((perm) => (
@@ -525,7 +469,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition"
             >
               حفظ الدور المخصص
             </button>
@@ -535,7 +479,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
             {roles.map((r) => (
               <div key={r.id} className="p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-1">
                 <p className="font-semibold text-sm">{r.nameAr}</p>
-                <p className="text-xs text-slate-500 dark:text-[#C5CBD6] tabular-nums">
+                <p className="text-xs text-slate-500 dark:text-[#B8D6CD] tabular-nums">
                   {r.permissions.length} صلاحية · {r.isSystem ? 'دور أساسي' : 'دور مخصص'}
                 </p>
               </div>
@@ -545,50 +489,33 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
       )}
 
       {tab === 'pin_login' && (
-        <form onSubmit={handleVerifyCashierPin} className="max-w-md glass-panel rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-bold">تبديل جلسة نقطة البيع عبر رمز PIN</h2>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6]">
-            يتم التحقق على الخادم باستخدام تجزئة scrypt + Salt مع قفل تلقائي لمدة 15 دقيقة بعد 5 محاولات خاطئة.
-          </p>
-          <select
-            value={selectedEmpId || employees[0]?.id || ''}
-            onChange={(e) => setSelectedEmpId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2.5 text-sm"
-          >
-            {employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name} ({e.roleKey})
-              </option>
-            ))}
-          </select>
-          <input
-            type="password"
-            inputMode="numeric"
-            value={pinAttempt}
-            onChange={(e) => setPinAttempt(e.target.value)}
-            placeholder="أدخل رمز PIN"
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2.5 text-sm"
+        <div className="py-2">
+          <GlassyPinVerification
+            orgId={org.id}
+            actorUid={uid}
+            actorName={actorName}
+            employees={employees}
+            activeCashier={activeCashier}
+            inline
+            onSuccess={(emp) => {
+              onSwitchCashierSession(emp);
+              setStatusMsg(`تم تفعيل جلسة الموظف (${emp.name}) بنجاح.`);
+            }}
+            onReload={onReload}
           />
-          <button
-            type="submit"
-            disabled={saving || employees.length === 0}
-            className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold"
-          >
-            {saving ? 'جارٍ التحقق...' : 'دخول الكاشير'}
-          </button>
-        </form>
+        </div>
       )}
 
       {tab === 'audit' && (
         <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
           {auditLogs.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-[#C5CBD6] py-8 text-center">
+            <p className="text-sm text-slate-500 dark:text-[#B8D6CD] py-8 text-center">
               لا توجد أحداث تدقيق مسجلة بعد.
             </p>
           ) : (
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-[#C5CBD6]">
+                <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-[#B8D6CD]">
                   <th className="py-2 text-right">الوقت</th>
                   <th className="py-2 text-right">المستخدم</th>
                   <th className="py-2 text-right">الإجراء</th>
@@ -606,7 +533,7 @@ export const EmployeesRolesView: React.FC<EmployeesRolesViewProps> = ({
                       </td>
                       <td className="py-2.5 font-medium">{log.actorName}</td>
                       <td className="py-2.5">{log.action}</td>
-                      <td className="py-2.5 text-slate-500 dark:text-[#C5CBD6]">{log.details}</td>
+                      <td className="py-2.5 text-slate-500 dark:text-[#B8D6CD]">{log.details}</td>
                     </tr>
                   ))}
               </tbody>

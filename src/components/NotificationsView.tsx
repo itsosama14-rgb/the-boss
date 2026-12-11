@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, Bell, CheckCheck } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { saveOrgDoc } from '../services/firestoreService';
 import type {
   CashSession,
@@ -12,6 +13,9 @@ import type {
   SyncQueueItem,
 } from '../types/manager';
 import { computeExpiringProducts } from '../utils/inventoryLogic';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { buildToastVariants } from '../utils/motionPresets';
+import { MotionButton } from './MotionPrimitives';
 
 interface NotificationsViewProps {
   org: Organization;
@@ -36,6 +40,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onNavigate,
   onReload,
 }) => {
+  const reduced = Boolean(useReducedMotion());
   const autoAlerts = useMemo(() => {
     const alerts: Array<{
       id: string;
@@ -126,59 +131,68 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Bell className="w-6 h-6 text-[#5B8DEF]" />
-          مركز الإشعارات والتنبيهات الفورية
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-          مراقبة حية لنقص المخزون، الصلاحية، تعارضات المزامنة، وفروقات الصندوق
-        </p>
+      <div className="flex items-center gap-3">
+        <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.notifications.glassTint} ${SECTION_ICON_COLORS.notifications.iconText} flex items-center justify-center shrink-0`}>
+          <Bell className="w-5 h-5 relative z-10" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold">مركز الإشعارات والتنبيهات الفورية</h1>
+          <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+            مراقبة حية لنقص المخزون، الصلاحية، تعارضات المزامنة، وفروقات الصندوق
+          </p>
+        </div>
       </div>
 
       {/* Live Computed System Alerts */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold">التنبيهات النشطة من واقع البيانات</h2>
         {autoAlerts.length === 0 ? (
-          <div className="glass-panel rounded-2xl p-6 text-center text-sm text-slate-500">
+          <div className="glass-panel rounded-2xl p-6 text-center text-sm text-slate-500 dark:text-[#B8D6CD]">
             لا توجد تنبيهات حرجة حالياً. جميع الأرصدة والعمليات مستقرة.
           </div>
         ) : (
-          autoAlerts.map((a) => (
-            <div
-              key={a.id}
-              className={`glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border ${
-                a.severity === 'error'
-                  ? 'border-red-500/40'
-                  : a.severity === 'warning'
-                    ? 'border-amber-500/40'
-                    : 'border-[#5B8DEF]/30'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle
-                  className={`w-5 h-5 shrink-0 mt-0.5 ${
-                    a.severity === 'error'
-                      ? 'text-red-500'
-                      : a.severity === 'warning'
-                        ? 'text-amber-500'
-                        : 'text-[#5B8DEF]'
-                  }`}
-                />
-                <div>
-                  <p className="text-sm font-bold">{a.title}</p>
-                  <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">{a.message}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate(a.targetSection)}
-                className="px-3.5 py-1.5 rounded-xl bg-[#5B8DEF]/15 text-[#5B8DEF] text-xs font-semibold"
+          <AnimatePresence initial={false}>
+            {autoAlerts.map((a) => (
+              <motion.div
+                key={a.id}
+                layout={!reduced}
+                variants={buildToastVariants('ar', reduced)}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className={`glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border ${
+                  a.severity === 'error'
+                    ? 'border-red-500/40'
+                    : a.severity === 'warning'
+                      ? 'border-amber-500/40'
+                      : 'border-[#1CA88A]/35'
+                }`}
               >
-                فتح القسم
-              </button>
-            </div>
-          ))
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    className={`w-5 h-5 shrink-0 mt-0.5 ${
+                      a.severity === 'error'
+                        ? 'text-red-500'
+                        : a.severity === 'warning'
+                          ? 'text-amber-500'
+                          : 'text-[#0F6B5B] dark:text-[#7FE0C7]'
+                    }`}
+                  />
+                  <div>
+                    <p className="text-sm font-bold">{a.title}</p>
+                    <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">{a.message}</p>
+                  </div>
+                </div>
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate(a.targetSection)}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0F6B5B]/12 dark:bg-[#1CA88A]/18 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-semibold hover:bg-[#0F6B5B]/20 dark:hover:bg-[#1CA88A]/28 transition"
+                >
+                  فتح القسم
+                </MotionButton>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         )}
       </div>
 
@@ -186,24 +200,34 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       {notifications.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-sm font-bold">سجل التنبيهات المحفوظة</h2>
-          {notifications.map((n) => (
-            <div key={n.id} className="glass-panel rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div>
-                <p className={`text-sm font-bold ${n.isRead ? 'opacity-60' : ''}`}>{n.title}</p>
-                <p className="text-xs text-slate-500">{n.message}</p>
-              </div>
-              {!n.isRead && (
-                <button
-                  type="button"
-                  onClick={() => handleMarkRead(n)}
-                  className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  تعليم كمقروء
-                </button>
-              )}
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {notifications.map((n) => (
+              <motion.div
+                key={n.id}
+                layout={!reduced}
+                variants={buildToastVariants('ar', reduced)}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="glass-panel rounded-2xl p-4 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <p className={`text-sm font-bold ${n.isRead ? 'opacity-60' : ''}`}>{n.title}</p>
+                  <p className="text-xs text-slate-500">{n.message}</p>
+                </div>
+                {!n.isRead && (
+                  <MotionButton
+                    type="button"
+                    onClick={() => handleMarkRead(n)}
+                    className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    تعليم كمقروء
+                  </MotionButton>
+                )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
     </div>

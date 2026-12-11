@@ -11,6 +11,7 @@ import { hashEmployeePin, PIN_MAX_ATTEMPTS, verifyEmployeePin } from './pinAuth'
 import { computeExecutiveDashboard } from './dashboardMetrics';
 import { arabicMatch, DEFAULT_PAYMENT_METHODS } from './i18n';
 import { normalizePaymentMethodsForOrg, stripUndefined } from './firestoreSanitize';
+import { buildSidebarGroups } from './sidebarCatalog';
 
 test('Phase 1 RBAC: owner has full access, cashier is restricted to POS/sales/customers', () => {
   const owner = { uid: 'u1', roleKey: 'owner', permissions: [], storeIds: [], branchIds: [], isActive: true };
@@ -174,4 +175,153 @@ test('Phase 1 Firestore Sanitization: strips nested undefined while preserving F
   for (const m of normalizedMethods) {
     assert.equal(typeof m.requiresIntegration, 'boolean');
   }
+});
+
+test('Stage 1 Glassy Sidebar Catalog: groups sections cleanly, enforces RBAC, and supports Arabic search', () => {
+  const ownerGroups = buildSidebarGroups({ roleKey: 'owner', permissions: [], isActive: true }, 'ar', '');
+  assert.equal(ownerGroups.length, 3);
+  assert.equal(
+    ownerGroups.reduce((sum, g) => sum + g.items.length, 0),
+    16,
+  );
+
+  const cashierGroups = buildSidebarGroups(
+    { roleKey: 'cashier', permissions: ['pos.sell', 'sales.view', 'customers.manage'], isActive: true },
+    'ar',
+    '',
+  );
+  const cashierIds = cashierGroups.flatMap((g) => g.items.map((i) => i.id));
+  assert.equal(cashierIds.includes('pos'), true);
+  assert.equal(cashierIds.includes('accounting'), false);
+  assert.equal(cashierIds.includes('employees'), false);
+
+  const inactiveGroups = buildSidebarGroups({ roleKey: 'owner', permissions: [], isActive: false }, 'ar', '');
+  assert.equal(inactiveGroups.length, 0);
+
+  const searchResult = buildSidebarGroups({ roleKey: 'owner', permissions: [], isActive: true }, 'ar', 'مبيعات');
+  assert.equal(
+    searchResult.flatMap((g) => g.items).some((i) => i.id === 'sales'),
+    true,
+  );
+});
+
+test('Stage 2 Dashboard V35: computes real period-over-period deltas, payment breakdown, and inventory health with zero fake numbers', () => {
+  const empty = computeExecutiveDashboard({
+    stores: [],
+    branches: [],
+    products: [],
+    variants: [],
+    stockLevels: [],
+    sales: [],
+    returns: [],
+    expenses: [],
+    customers: [],
+    suppliers: [],
+    cashSessions: [],
+    notifications: [],
+    syncQueue: [],
+    filter: { preset: 'today' },
+  });
+  assert.equal(empty.salesDeltaPct, null);
+  assert.equal(empty.inventoryHealthPct, 0);
+  assert.equal(empty.collectionRatePct, 0);
+  assert.equal(empty.paymentBreakdown.length, 0);
+
+  const now = new Date('2026-12-11T12:00:00.000Z');
+  const todayIso = '2026-12-11T10:00:00.000Z';
+  const yesterdayIso = '2026-12-10T10:00:00.000Z';
+
+  const metrics = computeExecutiveDashboard({
+    stores: [{ id: 's1', orgId: 'o1', createdBy: 'u1', name: 'متجر 1', code: 'S1', baseCurrency: 'ILS', phone: '', address: '', isActive: true }],
+    branches: [{ id: 'b1', orgId: 'o1', createdBy: 'u1', storeId: 's1', name: 'فرع 1', code: 'B1', phone: '', address: '', isMain: true, isActive: true }],
+    products: [
+      { id: 'p1', orgId: 'o1', createdBy: 'u1', storeId: 's1', name: 'منتج 1', description: '', sku: 'SKU1', barcode: '123', barcodeType: 'INTERNAL', categoryId: '', brand: '', taxRate: 0, supplierId: '', purchaseCost: 10, retailPrice: 20, wholesalePrice: 15, minStock: 5, unit: 'قطعة', hasVariants: false, isActive: true },
+      { id: 'p2', orgId: 'o1', createdBy: 'u1', storeId: 's1', name: 'منتج 2', description: '', sku: 'SKU2', barcode: '456', barcodeType: 'INTERNAL', categoryId: '', brand: '', taxRate: 0, supplierId: '', purchaseCost: 10, retailPrice: 20, wholesalePrice: 15, minStock: 5, unit: 'قطعة', hasVariants: false, isActive: true },
+    ],
+    variants: [],
+    stockLevels: [
+      { id: 'sl1', orgId: 'o1', createdBy: 'u1', storeId: 's1', branchId: 'b1', warehouseId: 'w1', productId: 'p1', quantity: 20, reservedQuantity: 0 },
+      { id: 'sl2', orgId: 'o1', createdBy: 'u1', storeId: 's1', branchId: 'b1', warehouseId: 'w1', productId: 'p2', quantity: 2, reservedQuantity: 0 },
+    ],
+    sales: [
+      {
+        id: 'sale_prev',
+        orgId: 'o1',
+        createdBy: 'u1',
+        invoiceNumber: 'INV-1',
+        storeId: 's1',
+        branchId: 'b1',
+        warehouseId: 'w1',
+        employeeId: 'e1',
+        employeeName: 'أحمد',
+        pricingMode: 'retail',
+        currency: 'ILS',
+        exchangeRate: 1,
+        baseCurrency: 'ILS',
+        items: [],
+        subtotal: 100,
+        discountTotal: 0,
+        taxTotal: 0,
+        totalAmount: 100,
+        totalBase: 100,
+        cogsBase: 60,
+        payments: [{ methodId: 'pm_cash', methodName: 'نقداً', methodType: 'cash', amount: 100 }],
+        paidAmount: 100,
+        debtAmount: 0,
+        status: 'completed',
+        syncStatus: 'synced',
+        deviceId: 'd1',
+        idempotencyKey: 'k1',
+        soldAt: yesterdayIso,
+      },
+      {
+        id: 'sale_today',
+        orgId: 'o1',
+        createdBy: 'u1',
+        invoiceNumber: 'INV-2',
+        storeId: 's1',
+        branchId: 'b1',
+        warehouseId: 'w1',
+        employeeId: 'e1',
+        employeeName: 'أحمد',
+        pricingMode: 'retail',
+        currency: 'ILS',
+        exchangeRate: 1,
+        baseCurrency: 'ILS',
+        items: [],
+        subtotal: 150,
+        discountTotal: 0,
+        taxTotal: 0,
+        totalAmount: 150,
+        totalBase: 150,
+        cogsBase: 80,
+        payments: [
+          { methodId: 'pm_cash', methodName: 'نقداً', methodType: 'cash', amount: 120 },
+          { methodId: 'pm_credit', methodName: 'آجل / ذمم', methodType: 'credit', amount: 30 },
+        ],
+        paidAmount: 120,
+        debtAmount: 30,
+        status: 'completed',
+        syncStatus: 'synced',
+        deviceId: 'd1',
+        idempotencyKey: 'k2',
+        soldAt: todayIso,
+      },
+    ],
+    returns: [],
+    expenses: [],
+    customers: [],
+    suppliers: [],
+    cashSessions: [],
+    notifications: [],
+    syncQueue: [],
+    filter: { preset: 'today' },
+    now,
+  });
+
+  assert.equal(metrics.filteredSales, 150);
+  assert.equal(metrics.salesDeltaPct, 50);
+  assert.equal(metrics.inventoryHealthPct, 50);
+  assert.equal(metrics.collectionRatePct, 80);
+  assert.equal(metrics.paymentBreakdown.length, 2);
 });

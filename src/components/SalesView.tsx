@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Printer, Receipt, RotateCcw, Search, Wallet } from 'lucide-react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId } from '../services/firestoreService';
 import type {
@@ -12,7 +13,10 @@ import type {
 } from '../types/manager';
 import { arabicMatch, formatMoney } from '../utils/i18n';
 import { buildSaleReturnBundle } from '../utils/posLogic';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
+import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
 
 interface SalesViewProps {
   org: Organization;
@@ -180,14 +184,19 @@ export const SalesView: React.FC<SalesViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{lang === 'ar' ? 'سجل المبيعات والمرتجعات والورديات' : 'Sales, Returns & Cash Sessions'}</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            استعراض وطباعة الفواتير، معالجة المرتجعات وإرجاع المخزون، ومراقبة إغلاق الصناديق
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.sales.glassTint} ${SECTION_ICON_COLORS.sales.iconText} flex items-center justify-center shrink-0`}>
+            <Receipt className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">{lang === 'ar' ? 'سجل المبيعات والمرتجعات والورديات' : 'Sales, Returns & Cash Sessions'}</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              استعراض وطباعة الفواتير، معالجة المرتجعات وإرجاع المخزون، ومراقبة إغلاق الصناديق
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#172544]">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#0F3D36]/80">
           {(
             [
               { id: 'invoices', label: `الفواتير (${filteredSales.length})`, icon: Receipt },
@@ -196,36 +205,46 @@ export const SalesView: React.FC<SalesViewProps> = ({
             ] as const
           ).map((t) => {
             const Icon = t.icon;
+            const active = tab === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
-                  tab === t.id ? 'bg-[#5B8DEF] text-white' : 'text-slate-700 dark:text-[#C5CBD6]'
+                className={`relative px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                  active
+                    ? 'text-white'
+                    : 'text-slate-700 dark:text-[#B8D6CD] hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                {t.label}
+                {active && (
+                  <motion.span
+                    layoutId="sales-tab-pill"
+                    transition={MOTION_SPRING}
+                    className="absolute inset-0 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] shadow-sm"
+                  />
+                )}
+                <Icon className="w-3.5 h-3.5 relative z-10" />
+                <span className="relative z-10">{t.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
+      <AnimatePresence mode="wait" initial={false}>
       {tab === 'invoices' && (
-        <div className="space-y-4">
+        <motion.div
+          key="invoices"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          className="space-y-4"
+        >
           <div className="relative max-w-md">
             <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
             <input
@@ -233,7 +252,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="بحث برقم الفاتورة أو اسم العميل أو الكاشير..."
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-sm"
             />
           </div>
 
@@ -298,11 +317,18 @@ export const SalesView: React.FC<SalesViewProps> = ({
               </table>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
 
       {tab === 'returns' && (
-        <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+        <motion.div
+          key="returns"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          className="glass-panel rounded-2xl p-5 overflow-x-auto"
+        >
           {returns.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">لا توجد مرتجعات مسجلة.</p>
           ) : (
@@ -331,11 +357,18 @@ export const SalesView: React.FC<SalesViewProps> = ({
               </tbody>
             </table>
           )}
-        </div>
+        </motion.div>
       )}
 
       {tab === 'sessions' && (
-        <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+        <motion.div
+          key="sessions"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          className="glass-panel rounded-2xl p-5 overflow-x-auto"
+        >
           {cashSessions.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">لا توجد ورديات صندوق مسجلة بعد.</p>
           ) : (
@@ -376,12 +409,17 @@ export const SalesView: React.FC<SalesViewProps> = ({
               </tbody>
             </table>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Return Modal */}
-      {returnTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(returnTarget)}
+        onClose={() => setReturnTarget(null)}
+        ariaLabel="معالجة مرتجع"
+      >
+        {returnTarget && (
           <form onSubmit={handleProcessReturn} className="glass-panel rounded-2xl max-w-lg w-full p-6 space-y-4">
             <h3 className="text-base font-bold">معالجة مرتجع للفاتورة {returnTarget.invoiceNumber}</h3>
             <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -405,7 +443,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             <select
               value={refundMethod}
               onChange={(e) => setRefundMethod(e.target.value as typeof refundMethod)}
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               <option value="cash">استرداد نقدي من الصندوق</option>
               <option value="debt_credit">خصم من ذمة / دين العميل</option>
@@ -422,17 +460,17 @@ export const SalesView: React.FC<SalesViewProps> = ({
               <button type="button" onClick={() => setReturnTarget(null)} className="px-3 py-2 rounded-xl border text-xs">
                 إلغاء
               </button>
-              <button
+              <MotionButton
                 type="submit"
                 disabled={saving}
                 className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold"
               >
                 {saving ? 'جارٍ المعالجة...' : 'تأكيد المرتجع'}
-              </button>
+              </MotionButton>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       {previewSale && (
         <InvoicePreviewModal

@@ -12,6 +12,8 @@ import type {
   Store,
 } from '../types/manager';
 import { arabicMatch, formatMoney } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
 
 interface CustomersViewProps {
   org: Organization;
@@ -166,39 +168,41 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Users className="w-6 h-6 text-[#5B8DEF]" />
-            إدارة العملاء والذمم المدينة
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            الديون، الحدود الائتمانية، نقاط الولاء، سندات القبض، وكشوف الحساب
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.customers.glassTint} ${SECTION_ICON_COLORS.customers.iconText} flex items-center justify-center shrink-0`}>
+            <Users className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">إدارة العملاء والذمم المدينة</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              الديون، الحدود الائتمانية، نقاط الولاء، سندات القبض، وكشوف الحساب
+            </p>
+          </div>
         </div>
         <div className="relative w-64">
           <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
-          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الهاتف..." className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-sm" />
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الهاتف..." className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-sm" />
         </div>
       </div>
 
-      {errorMsg && <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">{errorMsg}</div>}
-      {statusMsg && <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">{statusMsg}</div>}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {canManage && (
           <form onSubmit={handleAddCustomer} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
             <h2 className="text-base font-bold">إضافة عميل جديد</h2>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العميل *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-            <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العميل *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+            <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
             <div>
               <label className="text-[11px] text-slate-500 block mb-1">الحد الائتماني الأقصى ({org.baseCurrency})</label>
-              <input type="number" min={0} value={creditLimit} onChange={(e) => setCreditLimit(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums" />
+              <input type="number" min={0} value={creditLimit} onChange={(e) => setCreditLimit(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
             </div>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-            <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold">
+            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+            <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
               حفظ العميل
-            </button>
+            </MotionButton>
           </form>
         )}
 
@@ -240,7 +244,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                               setCollectTarget(c);
                               setCollectAmount(c.debtBalance);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#5B8DEF]/15 text-[#5B8DEF] text-xs font-medium inline-flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-[#1CA88A]/15 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium inline-flex items-center gap-1 hover:bg-[#1CA88A]/25 transition"
                           >
                             <Wallet className="w-3.5 h-3.5" />
                             تحصيل
@@ -256,29 +260,37 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         </div>
       </div>
 
-      {collectTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(collectTarget)}
+        onClose={() => setCollectTarget(null)}
+        ariaLabel="تحصيل دفعة من العميل"
+      >
+        {collectTarget && (
           <form onSubmit={handleCollectDebt} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
             <h3 className="text-base font-bold">تحصيل دفعة من العميل: {collectTarget.name}</h3>
             <input type="number" step="0.01" max={collectTarget.debtBalance} value={collectAmount} onChange={(e) => setCollectAmount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm tabular-nums" />
-            <select value={collectAccountId || accounts[0]?.id || ''} onChange={(e) => setCollectAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+            <select value={collectAccountId || accounts[0]?.id || ''} onChange={(e) => setCollectAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setCollectTarget(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">تأكيد القبض</button>
+              <MotionButton type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">تأكيد القبض</MotionButton>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
-      {statementCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(statementCustomer)}
+        onClose={() => setStatementCustomer(null)}
+        ariaLabel="كشف حساب العميل"
+      >
+        {statementCustomer && (
           <div className="glass-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">كشف حساب العميل: {statementCustomer.name}</h3>
               <div className="flex gap-2">
-                <button type="button" onClick={() => window.print()} className="px-3 py-1 rounded-lg bg-[#5B8DEF] text-white text-xs">طباعة</button>
+                <MotionButton type="button" onClick={() => window.print()} className="px-3 py-1 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs">طباعة</MotionButton>
                 <button type="button" onClick={() => setStatementCustomer(null)} className="px-3 py-1 rounded-lg border text-xs">إغلاق</button>
               </div>
             </div>
@@ -312,8 +324,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
     </div>
   );
 };

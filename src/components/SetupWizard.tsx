@@ -180,13 +180,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-[#101B35] text-slate-900 dark:text-white p-4 md:p-8 flex flex-col items-center justify-center">
+    <div className="min-h-screen ambient-workspace-bg bg-[#F3FAF7] dark:bg-[#0B1D17] text-[#0B1D17] dark:text-white p-4 md:p-8 flex flex-col items-center justify-center">
       <div className="w-full max-w-4xl glass-panel rounded-2xl p-6 md:p-8 space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
           <div className="flex items-center gap-3">
             <ManagerLogo />
-            <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+            <span className="text-xs text-slate-600 dark:text-[#B8D6CD]">
               معالج التأسيس الأولي (الخطوة {step + 1} من {STEPS.length})
             </span>
           </div>
@@ -194,7 +194,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="text-xs text-slate-500 dark:text-[#C5CBD6] hover:underline"
+              className="text-xs text-slate-600 dark:text-[#B8D6CD] hover:underline"
             >
               إلغاء والعودة
             </button>
@@ -209,7 +209,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               type="button"
               onClick={() => idx < step && setStep(idx)}
               className={`h-2 rounded-full transition-colors ${
-                idx <= step ? 'bg-[#5B8DEF]' : 'bg-slate-200 dark:bg-white/10'
+                idx <= step
+                  ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A]'
+                  : 'bg-slate-200 dark:bg-white/10'
               }`}
               title={label}
               aria-label={label}
@@ -235,7 +237,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
         <div className="min-h-[240px]">
           {step === 0 && (
             <div className="space-y-4">
-              <p className="text-sm text-slate-600 dark:text-[#C5CBD6]">
+              <p className="text-sm text-slate-600 dark:text-[#B8D6CD]">
                 أدخل اسم الشركة أو المؤسسة التجارية التي ستضم متاجرك وفروعك.
               </p>
               <label htmlFor="wiz-org-name" className="block text-xs font-medium">
@@ -247,7 +249,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="مثال: مجموعة النخبة التجارية"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-4 py-3 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-4 py-3 text-sm"
               />
             </div>
           )}
@@ -261,12 +263,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   onClick={() => setBusinessType(bt.key)}
                   className={`p-4 rounded-xl border text-right transition ${
                     businessType === bt.key
-                      ? 'border-[#5B8DEF] bg-[#5B8DEF]/15 text-slate-900 dark:text-white'
+                      ? 'border-[#1CA88A] bg-[#1CA88A]/15 text-[#0B1D17] dark:text-white'
                       : 'border-slate-200 dark:border-white/10 hover:bg-slate-200/40 dark:hover:bg-white/5'
                   }`}
                 >
                   <p className="text-sm font-semibold">{bt.ar}</p>
-                  <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-1">{bt.en}</p>
+                  <p className="text-xs text-slate-500 dark:text-[#B8D6CD] mt-1">{bt.en}</p>
                 </button>
               ))}
             </div>
@@ -284,7 +286,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   value={firstStoreName}
                   onChange={(e) => setFirstStoreName(e.target.value)}
                   placeholder="مثال: المتجر الرئيسي - وسط المدينة"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-4 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-4 py-2.5 text-sm"
                 />
               </div>
               <div className="space-y-1.5">
@@ -297,7 +299,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   value={firstStorePhone}
                   onChange={(e) => setFirstStorePhone(e.target.value)}
                   placeholder="0599000000"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-4 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-4 py-2.5 text-sm"
                 />
               </div>
               <div className="space-y-1.5">
@@ -310,7 +312,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   value={firstStoreAddress}
                   onChange={(e) => setFirstStoreAddress(e.target.value)}
                   placeholder="المدينة - الشارع"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-4 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-4 py-2.5 text-sm"
                 />
               </div>
             </div>
@@ -326,7 +328,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   id="wiz-curr"
                   value={baseCurrency}
                   onChange={(e) => setBaseCurrency(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-4 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-4 py-2.5 text-sm"
                 >
                   {CURRENCY_CATALOG.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -347,7 +349,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   step={0.5}
                   value={taxRate}
                   onChange={(e) => setTaxRate(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-4 py-2.5 text-sm tabular-nums"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-4 py-2.5 text-sm tabular-nums"
                 />
               </div>
             </div>
@@ -366,7 +368,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setBranches(next);
                     }}
                     placeholder="اسم الفرع"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <input
                     type="text"
@@ -377,7 +379,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setBranches(next);
                     }}
                     placeholder="العنوان"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <input
                     type="text"
@@ -388,7 +390,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setBranches(next);
                     }}
                     placeholder="الهاتف"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <div className="flex justify-end">
                     {branches.length > 1 && (
@@ -407,7 +409,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               <button
                 type="button"
                 onClick={() => setBranches([...branches, { name: '', address: '', phone: '' }])}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#5B8DEF]/40 text-[#5B8DEF] text-xs font-medium hover:bg-[#5B8DEF]/10"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#1CA88A]/45 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium hover:bg-[#1CA88A]/10"
               >
                 <Plus className="w-4 h-4" />
                 إضافة فرع آخر
@@ -428,7 +430,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setWarehouses(next);
                     }}
                     placeholder="اسم المستودع"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <select
                     value={w.branchIndex}
@@ -437,7 +439,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       next[idx] = { ...next[idx], branchIndex: Number(e.target.value) };
                       setWarehouses(next);
                     }}
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
                   >
                     {branches.map((b, bi) => (
                       <option key={bi} value={bi}>
@@ -462,7 +464,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               <button
                 type="button"
                 onClick={() => setWarehouses([...warehouses, { name: '', branchIndex: 0 }])}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#5B8DEF]/40 text-[#5B8DEF] text-xs font-medium hover:bg-[#5B8DEF]/10"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#1CA88A]/45 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium hover:bg-[#1CA88A]/10"
               >
                 <Plus className="w-4 h-4" />
                 إضافة مستودع آخر
@@ -472,7 +474,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
 
           {step === 6 && (
             <div className="space-y-3">
-              <p className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+              <p className="text-xs text-slate-500 dark:text-[#B8D6CD]">
                 يمكنك إضافة الموظفين الآن (اختياري) أو إضافتهم لاحقاً من قسم الموظفين والصلاحيات. يتم تشفير رموز PIN على الخادم.
               </p>
               {employees.map((emp, idx) => (
@@ -486,7 +488,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setEmployees(next);
                     }}
                     placeholder="الاسم"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <input
                     type="email"
@@ -497,7 +499,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setEmployees(next);
                     }}
                     placeholder="البريد (اختياري)"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <select
                     value={emp.roleKey}
@@ -506,7 +508,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       next[idx] = { ...next[idx], roleKey: e.target.value };
                       setEmployees(next);
                     }}
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
                   >
                     <option value="cashier">كاشير</option>
                     <option value="accountant">محاسب</option>
@@ -524,7 +526,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       setEmployees(next);
                     }}
                     placeholder="PIN (4-8 أرقام)"
-                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <button
                     type="button"
@@ -544,7 +546,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                     { name: '', email: '', phone: '', roleKey: 'cashier', pin: '' },
                   ])
                 }
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#5B8DEF]/40 text-[#5B8DEF] text-xs font-medium hover:bg-[#5B8DEF]/10"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#1CA88A]/45 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium hover:bg-[#1CA88A]/10"
               >
                 <Plus className="w-4 h-4" />
                 إضافة موظف
@@ -560,7 +562,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 space-y-1"
                 >
                   <p className="text-sm font-semibold">{BUILT_IN_ROLES[rk].nameAr}</p>
-                  <p className="text-xs text-slate-500 dark:text-[#C5CBD6] tabular-nums">
+                  <p className="text-xs text-slate-500 dark:text-[#B8D6CD] tabular-nums">
                     عدد الصلاحيات المفعلة: {BUILT_IN_ROLES[rk].permissions.length} صلاحية (يمكن تخصيصها لاحقاً)
                   </p>
                 </div>
@@ -585,7 +587,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                     }
                     className={`p-3.5 rounded-xl border text-right flex items-center justify-between transition ${
                       active
-                        ? 'border-[#5B8DEF] bg-[#5B8DEF]/15'
+                        ? 'border-[#1CA88A] bg-[#1CA88A]/15'
                         : 'border-slate-200 dark:border-white/10'
                     }`}
                   >
@@ -597,7 +599,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                         </p>
                       )}
                     </div>
-                    {active && <Check className="w-4 h-4 text-[#5B8DEF]" />}
+                    {active && <Check className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />}
                   </button>
                 );
               })}
@@ -608,37 +610,37 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl border border-slate-200 dark:border-white/10">
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">اسم المنشأة</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">اسم المنشأة</span>
                   <p className="font-semibold">{orgName}</p>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">نوع النشاط</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">نوع النشاط</span>
                   <p className="font-semibold">
                     {BUSINESS_TYPES.find((b) => b.key === businessType)?.ar}
                   </p>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">المتجر الأول</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">المتجر الأول</span>
                   <p className="font-semibold">
                     {firstStoreName} ({baseCurrency})
                   </p>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">الفروع والمستودعات</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">الفروع والمستودعات</span>
                   <p className="font-semibold tabular-nums">
                     {branches.length} فرع · {warehouses.length} مستودع
                   </p>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">الموظفون المضافون</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">الموظفون المضافون</span>
                   <p className="font-semibold tabular-nums">{employees.length} موظف</p>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-[#C5CBD6]">طرق الدفع</span>
+                  <span className="text-xs text-slate-500 dark:text-[#B8D6CD]">طرق الدفع</span>
                   <p className="font-semibold tabular-nums">{enabledPayments.length} طرق مفعلة</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+              <p className="text-xs text-slate-500 dark:text-[#B8D6CD]">
                 بالضغط على "إنشاء المنشأة وبدء العمل" سيتم حفظ كافة البيانات في قاعدة البيانات السحابية
                 وتجهيز لوحة التحكم الخاصة بك بأرقام حقيقية تبدأ من الصفر.
               </p>
@@ -662,7 +664,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             <button
               type="button"
               onClick={handleNext}
-              className="px-5 py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0] transition flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition flex items-center gap-2"
             >
               التالي
               <ArrowLeft className="w-4 h-4" />
@@ -672,7 +674,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleFinish}
-              className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition flex items-center gap-2"
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F3D36] via-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-md hover:opacity-95 transition flex items-center gap-2"
             >
               <Check className="w-4 h-4" />
               {submitting ? 'جارٍ تأسيس المنشأة...' : 'إنشاء المنشأة وبدء العمل'}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BarChart3, Download, Printer } from 'lucide-react';
 import type {
   AppLang,
@@ -18,6 +19,9 @@ import type {
 } from '../types/manager';
 import { computeFinancialSummary } from '../utils/accountingLogic';
 import { formatMoney } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import { MotionButton } from './MotionPrimitives';
 
 export type ReportKind =
   | 'daily_sales'
@@ -345,84 +349,105 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-[#5B8DEF]" />
-            مركز التقارير والتحليلات (17 تقريراً)
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            بيانات حقيقية 100% من سجلات المنشأة مع دعم الطباعة PDF وتصدير Excel / CSV
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.reports.glassTint} ${SECTION_ICON_COLORS.reports.iconText} flex items-center justify-center shrink-0`}>
+            <BarChart3 className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">مركز التقارير والتحليلات (17 تقريراً)</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              بيانات حقيقية 100% من سجلات المنشأة مع دعم الطباعة PDF وتصدير Excel / CSV
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          <button
+          <MotionButton
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
           >
             <Download className="w-4 h-4" />
             تصدير Excel / CSV
-          </button>
-          <button
+          </MotionButton>
+          <MotionButton
             type="button"
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
           >
             <Printer className="w-4 h-4" />
             طباعة / PDF
-          </button>
+          </MotionButton>
         </div>
       </div>
 
       {/* 17 Report Selector Grid */}
       <div className="flex flex-wrap gap-1.5 no-print">
-        {REPORT_TYPES.map((rt) => (
-          <button
-            key={rt.id}
-            type="button"
-            onClick={() => setReportKind(rt.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
-              reportKind === rt.id
-                ? 'bg-[#5B8DEF] text-white'
-                : 'glass-panel text-slate-700 dark:text-[#C5CBD6] hover:border-[#5B8DEF]/40'
-            }`}
-          >
-            {rt.label}
-          </button>
-        ))}
+        {REPORT_TYPES.map((rt) => {
+          const active = reportKind === rt.id;
+          return (
+            <button
+              key={rt.id}
+              type="button"
+              onClick={() => setReportKind(rt.id)}
+              className={`relative px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                active
+                  ? 'text-white'
+                  : 'glass-panel text-slate-700 dark:text-[#B8D6CD] hover:border-[#1CA88A]/45'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="report-kind-pill"
+                  transition={MOTION_SPRING}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] shadow-sm"
+                />
+              )}
+              <span className="relative z-10">{rt.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
-        <h2 className="text-base font-bold mb-4">
-          {REPORT_TYPES.find((r) => r.id === reportKind)?.label} — {org.name}
-        </h2>
-        {reportData.rows.length === 0 ? (
-          <p className="text-sm text-slate-500 py-8 text-center">لا توجد بيانات مسجلة لهذا التقرير حتى الآن.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500">
-                {reportData.columns.map((c, i) => (
-                  <th key={i} className="py-2 text-right font-semibold">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {reportData.rows.map((row, idx) => (
-                <tr key={idx} className="border-b border-slate-100 dark:border-white/5">
-                  {row.map((cell, ci) => (
-                    <td key={ci} className="py-2.5 text-xs tabular-nums">
-                      {cell}
-                    </td>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={reportKind}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: MOTION_EASE }}
+          className="glass-panel rounded-2xl p-5 overflow-x-auto"
+        >
+          <h2 className="text-base font-bold mb-4">
+            {REPORT_TYPES.find((r) => r.id === reportKind)?.label} — {org.name}
+          </h2>
+          {reportData.rows.length === 0 ? (
+            <p className="text-sm text-slate-500 py-8 text-center">لا توجد بيانات مسجلة لهذا التقرير حتى الآن.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500">
+                  {reportData.columns.map((c, i) => (
+                    <th key={i} className="py-2 text-right font-semibold">
+                      {c}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+              </thead>
+              <tbody>
+                {reportData.rows.map((row, idx) => (
+                  <tr key={idx} className="border-b border-slate-100 dark:border-white/5">
+                    {row.map((cell, ci) => (
+                      <td key={ci} className="py-2.5 text-xs tabular-nums">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 };

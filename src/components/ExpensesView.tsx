@@ -14,6 +14,8 @@ import type {
 } from '../types/manager';
 import { applyAccountExpense, convertCurrencyPreservingHistory } from '../utils/accountingLogic';
 import { arabicMatch, EXPENSE_CATEGORIES, formatMoney } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { AnimatedAlertBanner, MotionButton } from './MotionPrimitives';
 
 interface ExpensesViewProps {
   org: Organization;
@@ -150,44 +152,46 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <CreditCard className="w-6 h-6 text-[#5B8DEF]" />
-            إدارة المصروفات التشغيلية
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            تصنيف المصروفات وخصمها مباشرة من الصندوق النقدي أو الحساب البنكي لتحديث صافي الربح بدقة
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.expenses.glassTint} ${SECTION_ICON_COLORS.expenses.iconText} flex items-center justify-center shrink-0`}>
+            <CreditCard className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">إدارة المصروفات التشغيلية</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              تصنيف المصروفات وخصمها مباشرة من الصندوق النقدي أو الحساب البنكي لتحديث صافي الربح بدقة
+            </p>
+          </div>
         </div>
         <div className="glass-panel rounded-xl px-4 py-2 text-xs">
           إجمالي المصروفات الظاهرة: <strong className="tabular-nums text-red-500">{formatMoney(totalBase, org.baseCurrency, lang)}</strong>
         </div>
       </div>
 
-      {errorMsg && <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">{errorMsg}</div>}
-      {statusMsg && <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">{statusMsg}</div>}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {canManage && (
           <form onSubmit={handleSaveExpense} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
             <h2 className="text-base font-bold">تسجيل مصروف جديد</h2>
-            <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategoryKey)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+            <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategoryKey)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.ar}</option>)}
             </select>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="وصف / بيان المصروف *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="وصف / بيان المصروف *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
             <div className="grid grid-cols-2 gap-2">
-              <input type="number" step="0.01" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} placeholder="المبلغ" className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums" />
-              <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-sm">
+              <input type="number" step="0.01" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} placeholder="المبلغ" className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
+              <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-sm">
                 {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
               </select>
             </div>
-            <select value={accountId || accounts[0]?.id || ''} onChange={(e) => setAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+            <select value={accountId || accounts[0]?.id || ''} onChange={(e) => setAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.balance, a.currency, lang)})</option>)}
             </select>
-            <input type="text" value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} placeholder="رقم الإيصال / ملاحظة مرفق" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-            <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold">
+            <input type="text" value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} placeholder="رقم الإيصال / ملاحظة مرفق" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+            <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
               تسجيل المصروف
-            </button>
+            </MotionButton>
           </form>
         )}
 
@@ -195,9 +199,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
-              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث في المصروفات..." className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-xs" />
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث في المصروفات..." className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-xs" />
             </div>
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs">
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs">
               <option value="">كل التصنيفات</option>
               {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.ar}</option>)}
             </select>

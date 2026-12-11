@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { PackageCheck, Plus, RotateCcw, ShoppingBag, Truck, Wallet } from 'lucide-react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId, saveOrgDoc } from '../services/firestoreService';
 import type {
@@ -20,6 +21,9 @@ import type {
 import { convertCurrencyPreservingHistory, receivePurchaseGoods } from '../utils/accountingLogic';
 import { arabicMatch, formatMoney } from '../utils/i18n';
 import { applyStockMovement, buildStockLevelId } from '../utils/inventoryLogic';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE } from '../utils/motionPresets';
+import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
 
 interface SuppliersPurchasesViewProps {
   mode: 'suppliers' | 'purchases';
@@ -493,50 +497,46 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            {mode === 'suppliers' ? <Truck className="w-6 h-6 text-[#5B8DEF]" /> : <ShoppingBag className="w-6 h-6 text-[#5B8DEF]" />}
-            {mode === 'suppliers' ? 'إدارة الموردين والمستحقات' : 'إدارة المشتريات واستلام البضائع'}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            {mode === 'suppliers'
-              ? 'ملفات الموردين، الأرصدة المستحقة، وسداد الدفعات'
-              : 'أوامر الشراء، الاستلام الجزئي والكامل للمخزون، ومرتجع المشتريات'}
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${mode === 'suppliers' ? `${SECTION_ICON_COLORS.suppliers.glassTint} ${SECTION_ICON_COLORS.suppliers.iconText}` : `${SECTION_ICON_COLORS.purchases.glassTint} ${SECTION_ICON_COLORS.purchases.iconText}`} flex items-center justify-center shrink-0`}>
+            {mode === 'suppliers' ? <Truck className="w-5 h-5 relative z-10" /> : <ShoppingBag className="w-5 h-5 relative z-10" />}
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">
+              {mode === 'suppliers' ? 'إدارة الموردين والمستحقات' : 'إدارة المشتريات واستلام البضائع'}
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              {mode === 'suppliers'
+                ? 'ملفات الموردين، الأرصدة المستحقة، وسداد الدفعات'
+                : 'أوامر الشراء، الاستلام الجزئي والكامل للمخزون، ومرتجع المشتريات'}
+            </p>
+          </div>
         </div>
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="بحث..."
-          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm w-64"
+          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm w-64"
         />
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       {mode === 'suppliers' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {canManageSuppliers && (
             <form onSubmit={handleSaveSupplier} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
               <h2 className="text-base font-bold">إضافة مورد جديد</h2>
-              <input type="text" value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="اسم المورد / الشركة *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-              <input type="text" value={supContact} onChange={(e) => setSupContact(e.target.value)} placeholder="الشخص المسؤول" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-              <input type="text" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-              <input type="text" value={supAddress} onChange={(e) => setSupAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-              <input type="text" value={supNotes} onChange={(e) => setSupNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm" />
-              <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold">
+              <input type="text" value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="اسم المورد / الشركة *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={supContact} onChange={(e) => setSupContact(e.target.value)} placeholder="الشخص المسؤول" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={supAddress} onChange={(e) => setSupAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={supNotes} onChange={(e) => setSupNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
                 حفظ المورد
-              </button>
+              </MotionButton>
             </form>
           )}
 
@@ -569,7 +569,7 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
                               setPaySupplier(s);
                               setPayAmount(s.balance);
                             }}
-                            className="px-3 py-1 rounded-lg bg-[#5B8DEF]/15 text-[#5B8DEF] text-xs font-medium inline-flex items-center gap-1"
+                            className="px-3 py-1 rounded-lg bg-[#1CA88A]/15 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium inline-flex items-center gap-1 hover:bg-[#1CA88A]/25 transition"
                           >
                             <Wallet className="w-3.5 h-3.5" />
                             تسديد دفعة
@@ -589,10 +589,10 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
             <form onSubmit={handleCreatePurchase} className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-3 h-fit">
               <h2 className="text-base font-bold">إنشاء أمر / فاتورة شراء جديدة</h2>
               <div className="grid grid-cols-2 gap-2">
-                <select value={purSupplierId || suppliers[0]?.id || ''} onChange={(e) => setPurSupplierId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-xs">
+                <select value={purSupplierId || suppliers[0]?.id || ''} onChange={(e) => setPurSupplierId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs">
                   {suppliers.length === 0 ? <option value="">أضف مورداً أولاً</option> : suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-                <select value={purWarehouseId || warehouses[0]?.id || ''} onChange={(e) => setPurWarehouseId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-xs">
+                <select value={purWarehouseId || warehouses[0]?.id || ''} onChange={(e) => setPurWarehouseId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs">
                   {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
               </div>
@@ -600,7 +600,7 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
               <div className="p-3 rounded-xl border border-slate-200 dark:border-white/10 space-y-2">
                 <p className="text-xs font-semibold">إضافة أصناف للفاتورة</p>
                 <div className="grid grid-cols-3 gap-1.5">
-                  <select value={lineProdId || products[0]?.id || ''} onChange={(e) => setLineProdId(e.target.value)} className="col-span-3 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-1.5 text-xs">
+                  <select value={lineProdId || products[0]?.id || ''} onChange={(e) => setLineProdId(e.target.value)} className="col-span-3 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2 py-1.5 text-xs">
                     {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                   <input type="number" min={1} value={lineQty} onChange={(e) => setLineQty(Number(e.target.value))} placeholder="الكمية" className="rounded-lg border border-slate-300 dark:border-white/15 px-2 py-1.5 text-xs tabular-nums" />
@@ -610,27 +610,36 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
                     إضافة
                   </button>
                 </div>
-                {purItems.map((it, i) => (
-                  <div key={i} className="flex justify-between text-xs pt-1">
-                    <span>{it.productName} × {it.orderedQty}</span>
-                    <span className="tabular-nums font-bold">{formatMoney(it.lineTotal, purCurrency, lang)}</span>
-                  </div>
-                ))}
+                <AnimatePresence initial={false}>
+                  {purItems.map((it, i) => (
+                    <motion.div
+                      key={`${it.productId}_${i}`}
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.18, ease: MOTION_EASE }}
+                      className="flex justify-between text-xs pt-1"
+                    >
+                      <span>{it.productName} × {it.orderedQty}</span>
+                      <span className="tabular-nums font-bold">{formatMoney(it.lineTotal, purCurrency, lang)}</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <select value={purCurrency} onChange={(e) => setPurCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-2 text-xs">
+                <select value={purCurrency} onChange={(e) => setPurCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2 py-2 text-xs">
                   {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
                 </select>
                 <input type="number" step="0.01" value={purPaid} onChange={(e) => setPurPaid(Number(e.target.value))} placeholder="المدفوع الآن" className="rounded-xl border border-slate-300 dark:border-white/15 px-2.5 py-2 text-xs tabular-nums" />
-                <select value={purAccountId || accounts[0]?.id || ''} onChange={(e) => setPurAccountId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2 py-2 text-xs">
+                <select value={purAccountId || accounts[0]?.id || ''} onChange={(e) => setPurAccountId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2 py-2 text-xs">
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </div>
 
-              <button type="submit" disabled={saving || purItems.length === 0} className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold disabled:opacity-50">
+              <MotionButton type="submit" disabled={saving || purItems.length === 0} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition disabled:opacity-50">
                 اعتماد فاتورة الشراء
-              </button>
+              </MotionButton>
             </form>
           )}
 
@@ -691,25 +700,33 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
       )}
 
       {/* Supplier Payment Modal */}
-      {paySupplier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(paySupplier)}
+        onClose={() => setPaySupplier(null)}
+        ariaLabel="سداد دفعة للمورد"
+      >
+        {paySupplier && (
           <form onSubmit={handlePaySupplier} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
             <h3 className="text-base font-bold">سداد دفعة للمورد: {paySupplier.name}</h3>
             <input type="number" step="0.01" value={payAmount} onChange={(e) => setPayAmount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm tabular-nums" />
-            <select value={payAccountId || accounts[0]?.id || ''} onChange={(e) => setPayAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm">
+            <select value={payAccountId || accounts[0]?.id || ''} onChange={(e) => setPayAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.balance, a.currency, lang)})</option>)}
             </select>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPaySupplier(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">تأكيد الدفع</button>
+              <MotionButton type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">تأكيد الدفع</MotionButton>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       {/* Receive Goods Modal */}
-      {receiveTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(receiveTarget)}
+        onClose={() => setReceiveTarget(null)}
+        ariaLabel="استلام بضاعة الفاتورة"
+      >
+        {receiveTarget && (
           <div className="glass-panel rounded-2xl max-w-lg w-full p-6 space-y-4">
             <h3 className="text-base font-bold">استلام بضاعة الفاتورة {receiveTarget.invoiceNumber}</h3>
             <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -735,13 +752,13 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setReceiveTarget(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
-              <button type="button" disabled={saving} onClick={handleConfirmReceive} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+              <MotionButton type="button" disabled={saving} onClick={handleConfirmReceive} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
                 تأكيد الاستلام للمستودع
-              </button>
+              </MotionButton>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
     </div>
   );
 };

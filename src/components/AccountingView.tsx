@@ -16,6 +16,15 @@ import type {
 } from '../types/manager';
 import { computeFinancialSummary } from '../utils/accountingLogic';
 import { CURRENCY_CATALOG, formatMoney } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import {
+  AnimatedAlertBanner,
+  AnimatedNumber,
+  MotionButton,
+  MotionModal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface AccountingViewProps {
   org: Organization;
@@ -151,61 +160,79 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Wallet className="w-6 h-6 text-[#5B8DEF]" />
-          {lang === 'ar' ? 'المحاسبة والمركز المالي والعملات' : 'Accounting & Financial Center'}
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-          الأرباح والخسائر، تكلفة البضاعة المباعة COGS، الحسابات النقدية والبنكية، المطابقة، وأسعار الصرف
-        </p>
-      </div>
-
-      {statusMsg && <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">{statusMsg}</div>}
-
-      {/* Real P&L Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">صافي المبيعات (بعد المرتجعات)</p>
-          <p className="text-lg font-bold tabular-nums">{formatMoney(summary.netSales, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">تكلفة البضاعة المباعة (COGS)</p>
-          <p className="text-lg font-bold tabular-nums">{formatMoney(summary.costOfGoodsSold, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">مجمل الربح</p>
-          <p className="text-lg font-bold tabular-nums text-emerald-500">{formatMoney(summary.grossProfit, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">صافي الربح (بعد المصروفات)</p>
-          <p className={`text-lg font-bold tabular-nums ${summary.netProfit >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-            {formatMoney(summary.netProfit, org.baseCurrency, lang)}
+      <div className="flex items-center gap-3">
+        <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.accounting.glassTint} ${SECTION_ICON_COLORS.accounting.iconText} flex items-center justify-center shrink-0`}>
+          <Wallet className="w-5 h-5 relative z-10" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold">
+            {lang === 'ar' ? 'المحاسبة والمركز المالي والعملات' : 'Accounting & Financial Center'}
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+            الأرباح والخسائر، تكلفة البضاعة المباعة COGS، الحسابات النقدية والبنكية، المطابقة، وأسعار الصرف
           </p>
         </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">النقد المحصل الفعلي</p>
-          <p className="text-lg font-bold tabular-nums">{formatMoney(summary.cashReceived, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">ذمم العملاء (أصول لك)</p>
-          <p className="text-lg font-bold tabular-nums text-[#5B8DEF]">{formatMoney(summary.outstandingReceivables, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">مستحقات الموردين (التزامات)</p>
-          <p className="text-lg font-bold tabular-nums text-amber-500">{formatMoney(summary.supplierPayables, org.baseCurrency, lang)}</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-4 space-y-1">
-          <p className="text-xs text-slate-500">إجمالي الخصومات والمرتجعات</p>
-          <p className="text-lg font-bold tabular-nums">{formatMoney(summary.discountsTotal + summary.returnsTotal, org.baseCurrency, lang)}</p>
-        </div>
       </div>
+
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
+
+      {/* Real P&L Summary */}
+      <MotionStaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">صافي المبيعات (بعد المرتجعات)</p>
+          <p className="text-lg font-bold tabular-nums">
+            <AnimatedNumber value={summary.netSales} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">تكلفة البضاعة المباعة (COGS)</p>
+          <p className="text-lg font-bold tabular-nums">
+            <AnimatedNumber value={summary.costOfGoodsSold} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">مجمل الربح</p>
+          <p className="text-lg font-bold tabular-nums text-emerald-500">
+            <AnimatedNumber value={summary.grossProfit} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">صافي الربح (بعد المصروفات)</p>
+          <p className={`text-lg font-bold tabular-nums ${summary.netProfit >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+            <AnimatedNumber value={summary.netProfit} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">النقد المحصل الفعلي</p>
+          <p className="text-lg font-bold tabular-nums">
+            <AnimatedNumber value={summary.cashReceived} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">ذمم العملاء (أصول لك)</p>
+          <p className="text-lg font-bold tabular-nums text-[#0F6B5B] dark:text-[#7FE0C7]">
+            <AnimatedNumber value={summary.outstandingReceivables} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">مستحقات الموردين (التزامات)</p>
+          <p className="text-lg font-bold tabular-nums text-amber-500">
+            <AnimatedNumber value={summary.supplierPayables} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+        <MotionStaggerItem hoverLift className="glass-panel rounded-2xl p-4 space-y-1">
+          <p className="text-xs text-slate-500">إجمالي الخصومات والمرتجعات</p>
+          <p className="text-lg font-bold tabular-nums">
+            <AnimatedNumber value={summary.discountsTotal + summary.returnsTotal} formatter={(v) => formatMoney(v, org.baseCurrency, lang)} />
+          </p>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
 
       {/* Cash & Bank Accounts + Reconciliation */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
           <h2 className="text-base font-bold flex items-center gap-2">
-            <Banknote className="w-4 h-4 text-[#5B8DEF]" />
+            <Banknote className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
             الحسابات النقدية والبنكية والمطابقة
           </h2>
           <div className="space-y-2.5">
@@ -241,12 +268,12 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
           {canManageAccounting && (
             <form onSubmit={handleAddAccount} className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
               <input type="text" value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="اسم صندوق / حساب بنكي جديد" className="flex-1 min-w-[160px] rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-xs" />
-              <select value={accType} onChange={(e) => setAccType(e.target.value as 'cash' | 'bank')} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-xs">
+              <select value={accType} onChange={(e) => setAccType(e.target.value as 'cash' | 'bank')} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs">
                 <option value="cash">نقدي</option>
                 <option value="bank">بنكي</option>
               </select>
               <input type="number" step="0.01" value={accInitialBalance} onChange={(e) => setAccInitialBalance(Number(e.target.value))} placeholder="رصيد افتتاحي" className="w-28 rounded-xl border border-slate-300 dark:border-white/15 px-2.5 py-2 text-xs tabular-nums" />
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">إضافة حساب</button>
+              <MotionButton type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">إضافة حساب</MotionButton>
             </form>
           )}
         </div>
@@ -254,10 +281,10 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         {/* Multi-currency management */}
         <div className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
           <h2 className="text-base font-bold flex items-center gap-2">
-            <Coins className="w-4 h-4 text-[#5B8DEF]" />
+            <Coins className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
             إدارة العملات وأسعار الصرف ({org.baseCurrency} عملة الأساس)
           </h2>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6]">
+          <p className="text-xs text-slate-600 dark:text-[#B8D6CD]">
             تحديث سعر الصرف يطبق على المعاملات الجديدة فقط ويحفظ السجلات التاريخية بقيمتها وقت حدوثها.
           </p>
           <div className="space-y-2">
@@ -293,29 +320,33 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
           </div>
           {canManageCurrencies && (
             <form onSubmit={handleAddCurrency} className="flex gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
-              <select value={currCode} onChange={(e) => setCurrCode(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-2.5 py-2 text-xs">
+              <select value={currCode} onChange={(e) => setCurrCode(e.target.value)} className="rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs">
                 {CURRENCY_CATALOG.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.nameAr}</option>)}
               </select>
-              <input type="number" step="0.01" value={currRate} onChange={(e) => setCurrRate(Number(e.target.value))} className="w-24 rounded-xl border border-slate-300 dark:border-white/15 px-2.5 py-2 text-xs tabular-nums" />
-              <button type="submit" className="px-3 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">تفعيل</button>
+              <input type="number" step="0.01" value={currRate} onChange={(e) => setCurrRate(Number(e.target.value))} className="w-24 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2.5 py-2 text-xs tabular-nums" />
+              <MotionButton type="submit" className="px-3 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition">تفعيل</MotionButton>
             </form>
           )}
         </div>
       </div>
 
-      {reconcileTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(reconcileTarget)}
+        onClose={() => setReconcileTarget(null)}
+        ariaLabel="مطابقة رصيد الحساب"
+      >
+        {reconcileTarget && (
           <form onSubmit={handleReconcile} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
             <h3 className="text-base font-bold">مطابقة رصيد: {reconcileTarget.name}</h3>
-            <p className="text-xs text-slate-500">الرصيد الدفتري الحالي: {formatMoney(reconcileTarget.balance, reconcileTarget.currency, lang)}</p>
-            <input type="number" step="0.01" value={reconcileVal} onChange={(e) => setReconcileVal(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm tabular-nums" />
+            <p className="text-xs text-slate-500 dark:text-[#B8D6CD]">الرصيد الدفتري الحالي: {formatMoney(reconcileTarget.balance, reconcileTarget.currency, lang)}</p>
+            <input type="number" step="0.01" value={reconcileVal} onChange={(e) => setReconcileVal(Number(e.target.value))} className="w-full rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReconcileTarget(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">حفظ المطابقة</button>
+              <button type="button" onClick={() => setReconcileTarget(null)} className="px-3 py-2 rounded-xl border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 text-xs">إلغاء</button>
+              <MotionButton type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition">حفظ المطابقة</MotionButton>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </MotionModal>
     </div>
   );
 };

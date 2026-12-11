@@ -30,6 +30,7 @@ export interface ExecutiveDashboardData {
   todaySales: number;
   monthlySales: number;
   filteredSales: number;
+  filteredInvoicesCount: number;
   grossProfit: number;
   netProfit: number;
   totalExpenses: number;
@@ -39,6 +40,13 @@ export interface ExecutiveDashboardData {
   activeStoresCount: number;
   activeBranchesCount: number;
   pendingTransactionsCount: number;
+  salesDeltaPct: number | null;
+  profitDeltaPct: number | null;
+  expensesDeltaPct: number | null;
+  inventoryHealthPct: number;
+  collectionRatePct: number;
+  activeProductsCount: number;
+  paymentBreakdown: Array<{ methodName: string; amount: number; pct: number }>;
   salesTrend: Array<{ date: string; sales: number; profit: number }>;
   branchComparison: Array<{ branchId: string; branchName: string; sales: number; invoicesCount: number }>;
   bestSellingProducts: Array<{ productId: string; name: string; qtySold: number; revenue: number }>;
@@ -82,6 +90,12 @@ export function getDateRangeBounds(
   };
 }
 
+function computeDeltaPct(current: number, previous: number, allowNegativeDenominator = false): number | null {
+  const denom = allowNegativeDenominator ? Math.abs(previous) : previous;
+  if (denom <= 0) return null;
+  return Math.round(((current - previous) / denom) * 1000) / 10;
+}
+
 export function computeExecutiveDashboard(params: {
   stores: Store[];
   branches: Branch[];
@@ -100,9 +114,10 @@ export function computeExecutiveDashboard(params: {
   now?: Date;
 }): ExecutiveDashboardData {
   const now = params.now ?? new Date();
-  const rate = params.filter.exchangeRateToTarget && params.filter.exchangeRateToTarget > 0
-    ? params.filter.exchangeRateToTarget
-    : 1;
+  const rate =
+    params.filter.exchangeRateToTarget && params.filter.exchangeRateToTarget > 0
+      ? params.filter.exchangeRateToTarget
+      : 1;
 
   const storeFilter = params.filter.storeId;
   const branchFilter = params.filter.branchId;
@@ -121,6 +136,11 @@ export function computeExecutiveDashboard(params: {
     params.filter.customStart,
     params.filter.customEnd,
   );
+  const activeDurationMs = Math.max(24 * 60 * 60 * 1000, activeBounds.endMs - activeBounds.startMs + 1);
+  const prevBounds = {
+    startMs: activeBounds.startMs - activeDurationMs,
+    endMs: activeBounds.startMs - 1,
+  };
 
   const validSales = params.sales.filter((s) => s.status !== 'voided' && matchScope(s.storeId, s.branchId));
   const validReturns = params.returns.filter(
@@ -128,58 +148,78 @@ export function computeExecutiveDashboard(params: {
   );
   const validExpenses = params.expenses.filter((e) => matchScope(e.storeId, e.branchId));
 
-  const sumSalesInBounds = (startMs: number, endMs: number) => {
-    const grossSales = validSales
-      .filter((s) => {
-        const t = Date.parse(s.soldAt);
-        return t >= startMs && t <= endMs;
-      })
-      .reduce((sum, s) => sum + s.totalBase, 0);
+  const computePeriodMetrics = (startMs: number, endMs: number) => {
+    const periodSales = validSales.filter((s) => {
+      const t = Date.parse(s.soldAt);
+      return t >= startMs && t <= endMs;
+    });
+    const periodReturns = validReturns.filter((r) => {
+      const t = Date.parse(r.returnedAt);
+      return t >= startMs && t <= endMs;
+    });
+    const grossSales = periodSales.reduce((sum, s) => sum + s.totalBase, 0);
+    const returnsTotal = periodReturns.reduce((sum, r) => sum + r.totalBase, 0);
+    const salesTotal = Math.max(0, grossSales - returnsTotal) * rate;
 
-    const returnsTotal = validReturns
-      .filter((r) => {
-        const t = Date.parse(r.returnedAt);
-        return t >= startMs && t <= endMs;
-      })
-      .reduce((sum, r) => sum + r.totalBase, 0);
+    const grossCogs = periodSales.reduce((sum, s) => sum + s.cogsBase, 0);
+    const returnedCogs = periodReturns.reduce(
+      (sum, r) => sum + r.items.reduce((isum, i) => isum + i.unitCost * i.quantity, 0),
+      0,
+    );
+    const netCogs = Math.max(0, grossCogs - returnedCogs) * rate;
 
-    return Math.max(0, grossSales - returnsTotal) * rate;
+    const periodExpenses =
+      validExpenses
+        .filter((e) => {
+          const t = Date.parse(e.spentAt);
+          return t >= startMs && t <= endMs;
+        })
+        .reduce((sum, e) => sum + e.amountBase, 0) * rate;
+
+    const grossProfit = salesTotal - netCogs;
+    const netProfit = grossProfit - periodExpenses;
+    return { periodSales, salesTotal, grossProfit, netProfit, periodExpenses };
   };
 
-  const todaySales = sumSalesInBounds(todayBounds.startMs, todayBounds.endMs);
-  const monthlySales = sumSalesInBounds(monthBounds.startMs, monthBounds.endMs);
+  const todaySales = computePeriodMetrics(todayBounds.startMs, todayBounds.endMs).salesTotal;
+  const monthlySales = computePeriodMetrics(monthBounds.startMs, monthBounds.endMs).salesTotal;
 
-  const filteredSalesRecords = validSales.filter((s) => {
-    const t = Date.parse(s.soldAt);
-    return t >= activeBounds.startMs && t <= activeBounds.endMs;
-  });
+  const currentPeriod = computePeriodMetrics(activeBounds.startMs, activeBounds.endMs);
+  const prevPeriod = computePeriodMetrics(prevBounds.startMs, prevBounds.endMs);
 
-  const filteredReturnsRecords = validReturns.filter((r) => {
-    const t = Date.parse(r.returnedAt);
-    return t >= activeBounds.startMs && t <= activeBounds.endMs;
-  });
+  const filteredSalesRecords = currentPeriod.periodSales;
+  const filteredSales = currentPeriod.salesTotal;
+  const grossProfit = currentPeriod.grossProfit;
+  const netProfit = currentPeriod.netProfit;
+  const totalExpenses = currentPeriod.periodExpenses;
 
-  const filteredGrossSales = filteredSalesRecords.reduce((sum, s) => sum + s.totalBase, 0);
-  const filteredReturnsTotal = filteredReturnsRecords.reduce((sum, r) => sum + r.totalBase, 0);
-  const filteredSales = Math.max(0, filteredGrossSales - filteredReturnsTotal) * rate;
+  const salesDeltaPct = computeDeltaPct(filteredSales, prevPeriod.salesTotal);
+  const profitDeltaPct = computeDeltaPct(netProfit, prevPeriod.netProfit, true);
+  const expensesDeltaPct = computeDeltaPct(totalExpenses, prevPeriod.periodExpenses);
 
-  const filteredCogs = filteredSalesRecords.reduce((sum, s) => sum + s.cogsBase, 0);
-  const returnedCogs = filteredReturnsRecords.reduce(
-    (sum, r) => sum + r.items.reduce((isum, i) => isum + i.unitCost * i.quantity, 0),
-    0,
-  );
-  const netCogs = Math.max(0, filteredCogs - returnedCogs) * rate;
+  // Payment breakdown & collection rate from actual sales
+  const paymentSumMap = new Map<string, number>();
+  let collectedTotal = 0;
+  for (const s of filteredSalesRecords) {
+    for (const p of s.payments) {
+      const converted = Math.max(0, p.amount) * s.exchangeRate * rate;
+      paymentSumMap.set(p.methodName, (paymentSumMap.get(p.methodName) ?? 0) + converted);
+      if (p.methodId !== 'pm_credit' && !p.methodName.includes('آجل')) {
+        collectedTotal += converted;
+      }
+    }
+  }
+  const totalSplitPayments = Array.from(paymentSumMap.values()).reduce((sum, a) => sum + a, 0);
+  const paymentBreakdown = Array.from(paymentSumMap.entries())
+    .map(([methodName, amount]) => ({
+      methodName,
+      amount,
+      pct: totalSplitPayments > 0 ? Math.round((amount / totalSplitPayments) * 100) : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
 
-  const totalExpenses =
-    validExpenses
-      .filter((e) => {
-        const t = Date.parse(e.spentAt);
-        return t >= activeBounds.startMs && t <= activeBounds.endMs;
-      })
-      .reduce((sum, e) => sum + e.amountBase, 0) * rate;
-
-  const grossProfit = filteredSales - netCogs;
-  const netProfit = grossProfit - totalExpenses;
+  const collectionRatePct =
+    filteredSales > 0 ? Math.min(100, Math.max(0, Math.round((collectedTotal / filteredSales) * 100))) : 0;
 
   // Inventory Valuation from actual stockLevels * cost
   const productMap = new Map(params.products.map((p) => [p.id, p]));
@@ -248,25 +288,34 @@ export function computeExecutiveDashboard(params: {
     .sort((a, b) => b.qtySold - a.qtySold)
     .slice(0, 8);
 
-  // Low stock alerts
+  // Low stock alerts & Inventory health %
   const qtyByProduct = new Map<string, number>();
   for (const lvl of scopedLevels) {
     qtyByProduct.set(lvl.productId, (qtyByProduct.get(lvl.productId) ?? 0) + lvl.quantity);
   }
-  const lowStockAlerts = params.products
-    .filter((p) => p.isActive && (!storeFilter || p.storeId === storeFilter))
+  const activeScopedProducts = params.products.filter(
+    (p) => p.isActive && (!storeFilter || p.storeId === storeFilter),
+  );
+  const allLowStock = activeScopedProducts
     .map((p) => ({
       productId: p.id,
       name: p.name,
       currentQty: qtyByProduct.get(p.id) ?? 0,
       minStock: p.minStock,
     }))
-    .filter((item) => item.currentQty <= item.minStock)
-    .slice(0, 10);
+    .filter((item) => item.currentQty <= item.minStock);
 
-  const recentInvoices = [...validSales]
-    .sort((a, b) => b.soldAt.localeCompare(a.soldAt))
-    .slice(0, 6);
+  const inventoryHealthPct =
+    activeScopedProducts.length > 0
+      ? Math.max(
+          0,
+          Math.round(((activeScopedProducts.length - allLowStock.length) / activeScopedProducts.length) * 100),
+        )
+      : 0;
+
+  const lowStockAlerts = allLowStock.slice(0, 10);
+
+  const recentInvoices = [...validSales].sort((a, b) => b.soldAt.localeCompare(a.soldAt)).slice(0, 6);
 
   const cashDifferences = params.cashSessions
     .filter((c) => c.status === 'closed' && (c.difference ?? 0) !== 0 && matchScope(c.storeId, c.branchId))
@@ -284,6 +333,7 @@ export function computeExecutiveDashboard(params: {
     todaySales,
     monthlySales,
     filteredSales,
+    filteredInvoicesCount: filteredSalesRecords.length,
     grossProfit,
     netProfit,
     totalExpenses,
@@ -293,6 +343,13 @@ export function computeExecutiveDashboard(params: {
     activeStoresCount,
     activeBranchesCount,
     pendingTransactionsCount,
+    salesDeltaPct,
+    profitDeltaPct,
+    expensesDeltaPct,
+    inventoryHealthPct,
+    collectionRatePct,
+    activeProductsCount: activeScopedProducts.length,
+    paymentBreakdown,
     salesTrend,
     branchComparison,
     bestSellingProducts,

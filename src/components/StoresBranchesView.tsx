@@ -3,6 +3,7 @@ import { Building2, MapPin, Plus, Warehouse as WarehouseIcon } from 'lucide-reac
 import { makeId, saveOrgDoc } from '../services/firestoreService';
 import type { Branch, Organization, Store, Warehouse } from '../types/manager';
 import { CURRENCY_CATALOG } from '../utils/i18n';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
 
 interface StoresBranchesViewProps {
   org: Organization;
@@ -157,16 +158,21 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">المتاجر والفروع والمستودعات</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            إدارة الهيكل التجاري لمنشأة {org.name} مع عملة أساسية مستقلة لكل متجر
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.stores.glassTint} ${SECTION_ICON_COLORS.stores.iconText} flex items-center justify-center shrink-0`}>
+            <Building2 className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">المتاجر والفروع والمستودعات</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              إدارة الهيكل التجاري لمنشأة {org.name} مع عملة أساسية مستقلة لكل متجر
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={onOpenNewOrgWizard}
-          className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold hover:bg-[#4a7de0] transition flex items-center gap-2"
+          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           تأسيس منشأة إضافية
@@ -174,7 +180,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#172544] w-fit">
+      <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#0F3D36]/80 w-fit">
         {(
           [
             { id: 'stores', label: `المتاجر (${stores.length})`, icon: Building2 },
@@ -190,8 +196,8 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               onClick={() => setTab(t.id)}
               className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
                 tab === t.id
-                  ? 'bg-[#5B8DEF] text-white'
-                  : 'text-slate-700 dark:text-[#C5CBD6] hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white shadow-sm'
+                  : 'text-slate-700 dark:text-[#B8D6CD] hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -216,7 +222,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
               placeholder="اسم المتجر"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -224,12 +230,12 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
                 value={storeCode}
                 onChange={(e) => setStoreCode(e.target.value)}
                 placeholder="الرمز (STR-02)"
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
               />
               <select
                 value={storeCurrency}
                 onChange={(e) => setStoreCurrency(e.target.value)}
-                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
               >
                 {CURRENCY_CATALOG.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -243,19 +249,19 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               value={storePhone}
               onChange={(e) => setStorePhone(e.target.value)}
               placeholder="رقم الهاتف"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={storeAddress}
               onChange={(e) => setStoreAddress(e.target.value)}
               placeholder="العنوان"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0]"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
             >
               {saving ? 'جارٍ الحفظ...' : 'حفظ المتجر'}
             </button>
@@ -264,7 +270,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
           <div className="lg:col-span-8 glass-panel rounded-2xl p-5 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                   <th className="py-2 text-right">المتجر</th>
                   <th className="py-2 text-right">الرمز</th>
                   <th className="py-2 text-right">العملة</th>
@@ -278,7 +284,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
                     <td className="py-3 font-semibold">{s.name}</td>
                     <td className="py-3 font-mono-tabular text-xs">{s.code}</td>
                     <td className="py-3 text-xs">{s.baseCurrency}</td>
-                    <td className="py-3 text-xs text-slate-500 dark:text-[#C5CBD6]">{s.address || '—'}</td>
+                    <td className="py-3 text-xs text-slate-500 dark:text-[#B8D6CD]">{s.address || '—'}</td>
                     <td className="py-3 text-left">
                       <button
                         type="button"
@@ -305,7 +311,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
             <select
               value={branchStoreId || stores[0]?.id || ''}
               onChange={(e) => setBranchStoreId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -318,33 +324,33 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
               placeholder="اسم الفرع"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={branchCode}
               onChange={(e) => setBranchCode(e.target.value)}
               placeholder="الرمز (BR-02)"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={branchPhone}
               onChange={(e) => setBranchPhone(e.target.value)}
               placeholder="الهاتف"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={branchAddress}
               onChange={(e) => setBranchAddress(e.target.value)}
               placeholder="العنوان"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0]"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
             >
               {saving ? 'جارٍ الحفظ...' : 'حفظ الفرع'}
             </button>
@@ -353,7 +359,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
           <div className="lg:col-span-8 glass-panel rounded-2xl p-5 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                   <th className="py-2 text-right">الفرع</th>
                   <th className="py-2 text-right">المتجر</th>
                   <th className="py-2 text-right">الرمز</th>
@@ -392,7 +398,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
             <select
               value={whBranchId || branches[0]?.id || ''}
               onChange={(e) => setWhBranchId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -405,19 +411,19 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               value={whName}
               onChange={(e) => setWhName(e.target.value)}
               placeholder="اسم المستودع"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={whCode}
               onChange={(e) => setWhCode(e.target.value)}
               placeholder="الرمز (WH-02)"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0]"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
             >
               {saving ? 'جارٍ الحفظ...' : 'حفظ المستودع'}
             </button>
@@ -426,7 +432,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
           <div className="lg:col-span-8 glass-panel rounded-2xl p-5 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+                <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                   <th className="py-2 text-right">المستودع</th>
                   <th className="py-2 text-right">الفرع</th>
                   <th className="py-2 text-right">الرمز</th>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   Camera,
@@ -14,6 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { logAuditEvent, makeId, saveOrgDoc } from '../services/firestoreService';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import type {
   AppLang,
   Category,
@@ -28,7 +30,14 @@ import type {
 import { detectBarcodeFormat, generateInternalEan13 } from '../utils/barcodeLogic';
 import { arabicMatch, formatMoney, MOVEMENT_LABELS } from '../utils/i18n';
 import { parseProductsCsv } from '../utils/inventoryLogic';
+import { MOTION_EASE } from '../utils/motionPresets';
 import { BarcodeLabelModal, BarcodeSvg, CameraScannerModal } from './BarcodeToolsModal';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionModal,
+  StockLevelMeter,
+} from './MotionPrimitives';
 
 interface ProductsViewProps {
   org: Organization;
@@ -426,23 +435,28 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{lang === 'ar' ? 'إدارة المنتجات والباركود' : 'Products & Barcodes'}</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            الكتالوج الموحد، التصنيفات، المتغيرات (مقاس/لون)، توليد وطباعة الباركود، الاستيراد والتصدير
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.products.glassTint} ${SECTION_ICON_COLORS.products.iconText} flex items-center justify-center shrink-0`}>
+            <PackagePlus className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">{lang === 'ar' ? 'إدارة المنتجات والباركود' : 'Products & Barcodes'}</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              الكتالوج الموحد، التصنيفات، المتغيرات (مقاس/لون)، توليد وطباعة الباركود، الاستيراد والتصدير
+            </p>
+          </div>
         </div>
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setShowCatModal(true)}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
             >
               <FolderPlus className="w-4 h-4" />
               تصنيف جديد
             </button>
-            <label className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+            <label className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:border-[#1CA88A]/50 transition">
               <Upload className="w-4 h-4" />
               استيراد CSV
               <input type="file" accept=".csv" onChange={handleCsvImport} className="hidden" />
@@ -450,36 +464,28 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
             >
               <Download className="w-4 h-4" />
               تصدير CSV
             </button>
-            <button
+            <MotionButton
               type="button"
               onClick={() => {
                 resetForm();
                 setShowProductForm((v) => !v);
               }}
-              className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
             >
               <PackagePlus className="w-4 h-4" />
               إضافة منتج
-            </button>
+            </MotionButton>
           </div>
         )}
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       {/* Search & Filters */}
       <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-3">
@@ -490,7 +496,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="بحث بالاسم، SKU، الماركة، أو مسح الباركود..."
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 pr-9 pl-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-sm"
           />
         </div>
         <button
@@ -498,13 +504,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           onClick={() => setCameraOpen(true)}
           className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
         >
-          <Camera className="w-4 h-4 text-[#5B8DEF]" />
+          <Camera className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
           مسح بالكاميرا
         </button>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs"
+          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs"
         >
           <option value="">كل التصنيفات ({categories.length})</option>
           {categories.map((c) => (
@@ -516,7 +522,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs"
+          className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs"
         >
           <option value="active">المنتجات النشطة</option>
           <option value="low_stock">المنتجات المنخفضة</option>
@@ -537,7 +543,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <button
               type="button"
               onClick={handleBulkPriceAdjust}
-              className="px-2.5 py-1 rounded-lg bg-[#5B8DEF] text-white text-xs font-medium"
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-medium"
             >
               تطبيق % على السعر
             </button>
@@ -546,9 +552,18 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       </div>
 
       {/* Add / Edit Product Form */}
-      {showProductForm && canManage && (
-        <form onSubmit={handleSaveProduct} className="glass-panel rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
+      <AnimatePresence initial={false}>
+        {showProductForm && canManage && (
+          <motion.form
+            initial={{ opacity: 0, height: 0, y: -8 }}
+            animate={{ opacity: 1, height: 'auto', y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -8 }}
+            transition={{ duration: 0.26, ease: MOTION_EASE }}
+            style={{ overflow: 'hidden' }}
+            onSubmit={handleSaveProduct}
+            className="glass-panel rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
             <h2 className="text-base font-bold">{editingId ? 'تعديل بيانات المنتج' : 'إضافة منتج جديد'}</h2>
             <button
               type="button"
@@ -565,14 +580,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="اسم المنتج *"
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={sku}
               onChange={(e) => setSku(e.target.value)}
               placeholder="رمز SKU (اختياري)"
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm font-mono-tabular"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm font-mono-tabular"
             />
             <div className="flex gap-1.5">
               <input
@@ -580,12 +595,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
                 placeholder="الباركود (EAN-13 / Code128)"
-                className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm font-mono-tabular"
+                className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm font-mono-tabular"
               />
               <button
                 type="button"
                 onClick={() => setBarcode(generateInternalEan13())}
-                className="px-2.5 py-2 rounded-xl border border-[#5B8DEF]/40 text-[#5B8DEF] text-xs font-medium whitespace-nowrap"
+                className="px-2.5 py-2 rounded-xl border border-[#1CA88A]/45 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium whitespace-nowrap hover:bg-[#1CA88A]/10"
               >
                 توليد
               </button>
@@ -593,7 +608,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <select
               value={storeId}
               onChange={(e) => setStoreId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -605,7 +620,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               <option value="">بدون تصنيف</option>
               {categories.map((c) => (
@@ -619,12 +634,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               value={brand}
               onChange={(e) => setBrand(e.target.value)}
               placeholder="الماركة / العلامة التجارية"
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
             <select
               value={supplierId}
               onChange={(e) => setSupplierId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               <option value="">المورد الافتراضي (اختياري)</option>
               {suppliers.map((sup) => (
@@ -638,7 +653,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
               placeholder="الوحدة (قطعة / علبة / كغم)"
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
 
             <div>
@@ -648,7 +663,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 step="0.01"
                 value={purchaseCost}
                 onChange={(e) => setPurchaseCost(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -658,7 +673,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 step="0.01"
                 value={retailPrice}
                 onChange={(e) => setRetailPrice(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -668,7 +683,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 step="0.01"
                 value={wholesalePrice}
                 onChange={(e) => setWholesalePrice(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -677,7 +692,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 type="number"
                 value={minStock}
                 onChange={(e) => setMinStock(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -687,7 +702,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 step="0.1"
                 value={taxRate}
                 onChange={(e) => setTaxRate(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -696,7 +711,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 type="date"
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
               />
             </div>
             <input
@@ -704,32 +719,33 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="وصف مختصر للمنتج"
-              className="sm:col-span-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm self-end"
+              className="sm:col-span-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm self-end"
             />
           </div>
 
-          <button
+          <MotionButton
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold hover:bg-[#4a7de0]"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
           >
             {saving ? 'جارٍ الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة المنتج للكتالوج'}
-          </button>
-        </form>
-      )}
+          </MotionButton>
+          </motion.form>
+        )}
+      </AnimatePresence>
 
       {/* Products Table */}
       <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
         {filteredProducts.length === 0 ? (
           <div className="py-12 text-center space-y-3">
-            <p className="text-sm text-slate-500 dark:text-[#C5CBD6]">
+            <p className="text-sm text-slate-500 dark:text-[#B8D6CD]">
               لا توجد منتجات مطابقة حالياً. ابدأ بإضافة أول منتج أو استيراد ملف CSV.
             </p>
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+              <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                 {canManage && <th className="py-2 px-2 text-right">#</th>}
                 <th className="py-2 text-right">المنتج</th>
                 <th className="py-2 text-right">SKU / الباركود</th>
@@ -762,7 +778,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     )}
                     <td className="py-3">
                       <p className="font-semibold">{p.name}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-[#C5CBD6]">
+                      <p className="text-[11px] text-slate-500 dark:text-[#B8D6CD]">
                         {p.brand ? `${p.brand} · ` : ''}
                         {p.unit}
                         {prodVars.length > 0 ? ` · ${prodVars.length} متغيرات` : ''}
@@ -771,18 +787,21 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     </td>
                     <td className="py-3 text-xs font-mono-tabular">
                       <div>{p.sku}</div>
-                      <div className="text-slate-500 dark:text-[#C5CBD6]">{p.barcode}</div>
+                      <div className="text-slate-500 dark:text-[#B8D6CD]">{p.barcode}</div>
                     </td>
                     <td className="py-3 text-xs">{cat?.name || '-'}</td>
                     <td className="py-3 text-xs tabular-nums">{formatMoney(p.purchaseCost, org.baseCurrency, lang)}</td>
                     <td className="py-3 text-xs tabular-nums font-semibold">
                       {formatMoney(p.retailPrice, org.baseCurrency, lang)}
                     </td>
-                    <td className="py-3 text-xs tabular-nums font-bold">
-                      <span className={qty <= p.minStock ? 'text-amber-500' : 'text-emerald-500'}>
-                        {qty}
-                      </span>
-                      <span className="text-slate-400 font-normal"> / {p.minStock}</span>
+                    <td className="py-3 text-xs tabular-nums font-bold space-y-1">
+                      <div>
+                        <span className={qty <= p.minStock ? 'text-amber-500' : 'text-emerald-500'}>
+                          {qty}
+                        </span>
+                        <span className="text-slate-400 font-normal"> / {p.minStock}</span>
+                      </div>
+                      <StockLevelMeter currentQty={qty} minStock={p.minStock} lang={lang} />
                     </td>
                     <td className="py-3 text-left">
                       <div className="flex items-center justify-end gap-1.5">
@@ -857,36 +876,42 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       </div>
 
       {/* Category Modal */}
-      {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form onSubmit={handleSaveCategory} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
-            <h3 className="text-base font-bold">إضافة تصنيف منتجات</h3>
-            <input
-              type="text"
-              value={catName}
-              onChange={(e) => setCatName(e.target.value)}
-              placeholder="اسم التصنيف (مثال: ملابس رجالية / مشروبات)"
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCatModal(false)}
-                className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs"
-              >
-                إلغاء
-              </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold">
-                حفظ التصنيف
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <MotionModal
+        isOpen={showCatModal}
+        onClose={() => setShowCatModal(false)}
+        ariaLabel="إضافة تصنيف منتجات"
+      >
+        <form onSubmit={handleSaveCategory} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
+          <h3 className="text-base font-bold">إضافة تصنيف منتجات</h3>
+          <input
+            type="text"
+            value={catName}
+            onChange={(e) => setCatName(e.target.value)}
+            placeholder="اسم التصنيف (مثال: ملابس رجالية / مشروبات)"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCatModal(false)}
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs"
+            >
+              إلغاء
+            </button>
+            <MotionButton type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">
+              حفظ التصنيف
+            </MotionButton>
+          </div>
+        </form>
+      </MotionModal>
 
       {/* Variants Modal */}
-      {variantProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(variantProduct)}
+        onClose={() => setVariantProduct(null)}
+        ariaLabel="متغيرات المنتج"
+      >
+        {variantProduct && (
           <div className="glass-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">متغيرات المنتج: {variantProduct.name}</h3>
@@ -902,35 +927,35 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   value={varName}
                   onChange={(e) => setVarName(e.target.value)}
                   placeholder="اسم المتغير (مثال: أحمر - L)"
-                  className="col-span-2 sm:col-span-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs"
+                  className="col-span-2 sm:col-span-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={varSize}
                   onChange={(e) => setVarSize(e.target.value)}
                   placeholder="المقاس / الحجم"
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={varColor}
                   onChange={(e) => setVarColor(e.target.value)}
                   placeholder="اللون"
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={varSku}
                   onChange={(e) => setVarSku(e.target.value)}
                   placeholder="SKU مستقل"
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs font-mono-tabular"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs font-mono-tabular"
                 />
                 <input
                   type="text"
                   value={varBarcode}
                   onChange={(e) => setVarBarcode(e.target.value)}
                   placeholder="باركود مستقل (يولد تلقائياً)"
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs font-mono-tabular"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs font-mono-tabular"
                 />
                 <input
                   type="number"
@@ -938,7 +963,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   value={varRetail || ''}
                   onChange={(e) => setVarRetail(Number(e.target.value))}
                   placeholder={`سعر البيع (${variantProduct.retailPrice})`}
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs tabular-nums"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -946,7 +971,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   value={varCost || ''}
                   onChange={(e) => setVarCost(Number(e.target.value))}
                   placeholder={`التكلفة (${variantProduct.purchaseCost})`}
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs tabular-nums"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -954,11 +979,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   value={varWholesale || ''}
                   onChange={(e) => setVarWholesale(Number(e.target.value))}
                   placeholder={`سعر الجملة (${variantProduct.wholesalePrice})`}
-                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-xs tabular-nums"
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-xs tabular-nums"
                 />
-                <button type="submit" disabled={saving} className="rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold py-2">
+                <MotionButton type="submit" disabled={saving} className="rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold py-2">
                   إضافة متغير
-                </button>
+                </MotionButton>
               </form>
             )}
 
@@ -978,12 +1003,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       {/* History Modal */}
-      {historyProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <MotionModal
+        isOpen={Boolean(historyProduct)}
+        onClose={() => setHistoryProduct(null)}
+        ariaLabel="سجل حركات المنتج"
+      >
+        {historyProduct && (
           <div className="glass-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">سجل حركات المنتج: {historyProduct.name}</h3>
@@ -1014,8 +1043,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModal>
 
       {labelTarget && (
         <BarcodeLabelModal

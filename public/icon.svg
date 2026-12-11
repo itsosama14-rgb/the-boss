@@ -1,6 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#101B35"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="#172544" stroke="#5B8DEF" stroke-opacity="0.35" stroke-width="6"/>
+  <defs>
+    <linearGradient id="iconBgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F6B5B"/>
+      <stop offset="52%" stop-color="#0F3D36"/>
+      <stop offset="100%" stop-color="#0B1D17"/>
+    </linearGradient>
+    <linearGradient id="iconGlassRim" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CFF5EA" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#7FE0C7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#1CA88A" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="iconGlassGloss" x1="256" y1="16" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#iconBgGrad)"/>
+  <path d="M24 116C24 65.19 65.19 24 116 24H396C446.81 24 488 65.19 488 116V240C380 264 132 264 24 240V116Z" fill="url(#iconGlassGloss)"/>
+  <rect x="20" y="20" width="472" height="472" rx="98" stroke="url(#iconGlassRim)" stroke-width="8"/>
   <path d="M128 360V160L208 248L256 176L304 248L384 160V360" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="130" r="18" fill="#5B8DEF"/>
+  <circle cx="256" cy="128" r="20" fill="#7FE0C7"/>
 </svg>

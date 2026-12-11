@@ -8,7 +8,15 @@ import {
   History,
   PackagePlus,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId } from '../services/firestoreService';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  StockLevelMeter,
+} from './MotionPrimitives';
 import type {
   AppLang,
   Branch,
@@ -83,6 +91,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const reduced = Boolean(useReducedMotion());
 
   // Adjustment / Receive / Damage form
   const [adjWarehouseId, setAdjWarehouseId] = useState(warehouses[0]?.id || '');
@@ -392,27 +401,32 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{lang === 'ar' ? 'إدارة المخزون والمستودعات' : 'Inventory & Warehouses'}</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            تقييم المخزون الفعلي، التحويل بين الفروع، الجرد، التالف والمفقود، وسجل الحركات الموثق
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.inventory.glassTint} ${SECTION_ICON_COLORS.inventory.iconText} flex items-center justify-center shrink-0`}>
+            <Boxes className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">{lang === 'ar' ? 'إدارة المخزون والمستودعات' : 'Inventory & Warehouses'}</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              تقييم المخزون الفعلي، التحويل بين الفروع، الجرد، التالف والمفقود، وسجل الحركات الموثق
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
           <div className="glass-panel rounded-xl px-3.5 py-2">
-            <span className="text-slate-500 dark:text-[#C5CBD6]">قيمة المخزون بالتكلفة: </span>
+            <span className="text-slate-600 dark:text-[#B8D6CD]">قيمة المخزون بالتكلفة: </span>
             <strong className="tabular-nums">{formatMoney(totalValuation.costVal, org.baseCurrency, lang)}</strong>
           </div>
           <div className="glass-panel rounded-xl px-3.5 py-2">
-            <span className="text-slate-500 dark:text-[#C5CBD6]">بسعر البيع: </span>
-            <strong className="tabular-nums text-[#5B8DEF]">{formatMoney(totalValuation.retailVal, org.baseCurrency, lang)}</strong>
+            <span className="text-slate-600 dark:text-[#B8D6CD]">بسعر البيع: </span>
+            <strong className="tabular-nums text-[#0F6B5B] dark:text-[#7FE0C7]">{formatMoney(totalValuation.retailVal, org.baseCurrency, lang)}</strong>
           </div>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#172544] w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#0F3D36]/80 w-fit">
         {(
           [
             { id: 'stock', label: 'الأرصدة الحالية', icon: Boxes },
@@ -424,40 +438,59 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           ] as const
         ).map((t) => {
           const Icon = t.icon;
+          const active = tab === t.id;
           return (
-            <button
+            <motion.button
               key={t.id}
               type="button"
+              whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => setTab(t.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
-                tab === t.id ? 'bg-[#5B8DEF] text-white' : 'text-slate-700 dark:text-[#C5CBD6]'
+              className={`relative px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors ${
+                active
+                  ? 'text-white'
+                  : 'text-slate-700 dark:text-[#B8D6CD] hover:text-slate-950 dark:hover:text-white'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {t.label}
-            </button>
+              {active && (
+                <motion.span
+                  layoutId="inventory-tab-pill"
+                  transition={reduced ? { duration: 0.01 } : MOTION_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] shadow-sm pointer-events-none"
+                />
+              )}
+              <Icon className="w-3.5 h-3.5 relative z-10" />
+              <span className="relative z-10">{t.label}</span>
+            </motion.button>
           );
         })}
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
+      <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+          animate={
+            reduced
+              ? { opacity: 1, transition: { duration: 0.01 } }
+              : { opacity: 1, y: 0, transition: { duration: 0.24, ease: MOTION_EASE } }
+          }
+          exit={
+            reduced
+              ? { opacity: 0, transition: { duration: 0.01 } }
+              : { opacity: 0, y: -4, transition: { duration: 0.14, ease: MOTION_EASE } }
+          }
+        >
       {tab === 'stock' && (
         <div className="glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <select
               value={warehouseFilter}
               onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs"
             >
               <option value="">كل المستودعات</option>
               {visibleWarehouses.map((w) => (
@@ -470,7 +503,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#C5CBD6]">
+              <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
                 <th className="py-2 text-right">المنتج</th>
                 <th className="py-2 text-right">المتجر / المستودع</th>
                 <th className="py-2 text-right">الكمية المتاحة</th>
@@ -490,9 +523,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 return (
                   <tr key={p.id} className="border-b border-slate-100 dark:border-white/5">
                     <td className="py-3 font-medium">{p.name}</td>
-                    <td className="py-3 text-xs text-slate-500 dark:text-[#C5CBD6]">{whName}</td>
-                    <td className={`py-3 font-bold tabular-nums ${qty <= p.minStock ? 'text-amber-500' : 'text-emerald-500'}`}>
-                      {qty} {p.unit}
+                    <td className="py-3 text-xs text-slate-500 dark:text-[#B8D6CD]">{whName}</td>
+                    <td className="py-3">
+                      <div className="space-y-1">
+                        <div className={`font-bold tabular-nums flex items-center gap-1.5 ${qty <= p.minStock ? 'text-amber-500' : 'text-emerald-500'}`}>
+                          {qty <= p.minStock && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{qty} {p.unit}</span>
+                        </div>
+                        <StockLevelMeter currentQty={qty} minStock={p.minStock} lang={lang} />
+                      </div>
                     </td>
                     <td className="py-3 text-xs tabular-nums">{p.minStock}</td>
                     <td className="py-3 text-left text-xs tabular-nums">
@@ -520,7 +559,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <select
               value={adjWarehouseId || warehouses[0]?.id || ''}
               onChange={(e) => setAdjWarehouseId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -531,7 +570,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <select
               value={adjProductId || products[0]?.id || ''}
               onChange={(e) => setAdjProductId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -542,7 +581,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <select
               value={adjType}
               onChange={(e) => setAdjType(e.target.value as StockMovementType)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
             >
               <option value="purchase_receive">استلام بضاعة (+)</option>
               <option value="manual_adjustment">تعديل رصيد يدوي (+/-)</option>
@@ -554,7 +593,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={adjQty}
               onChange={(e) => setAdjQty(Number(e.target.value))}
               placeholder="الكمية"
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
             />
           </div>
           <input
@@ -562,15 +601,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             value={adjReason}
             onChange={(e) => setAdjReason(e.target.value)}
             placeholder="سبب التعديل / التوريد (إلزامي للتدقيق) *"
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
           />
-          <button
+          <MotionButton
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold"
           >
             {saving ? 'جارٍ التنفيذ...' : 'اعتماد حركة المخزون'}
-          </button>
+          </MotionButton>
         </form>
       )}
 
@@ -583,7 +622,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <select
                 value={fromWhId}
                 onChange={(e) => setFromWhId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
               >
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -595,7 +634,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <select
                 value={toWhId}
                 onChange={(e) => setToWhId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
               >
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -606,7 +645,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <select
                 value={transProductId || products[0]?.id || ''}
                 onChange={(e) => setTransProductId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -620,22 +659,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={transQty}
                 onChange={(e) => setTransQty(Number(e.target.value))}
                 placeholder="الكمية المحولة"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums"
               />
               <input
                 type="text"
                 value={transNotes}
                 onChange={(e) => setTransNotes(e.target.value)}
                 placeholder="ملاحظات التحويل"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
               />
-              <button
+              <MotionButton
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold"
               >
                 تنفيذ التحويل
-              </button>
+              </MotionButton>
             </form>
           )}
 
@@ -669,7 +708,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <select
               value={countWhId || warehouses[0]?.id || ''}
               onChange={(e) => setCountWhId(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-xs"
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-xs"
             >
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -678,14 +717,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               ))}
             </select>
             {canManage && (
-              <button
+              <MotionButton
                 type="button"
                 disabled={saving}
                 onClick={handleSubmitStockCount}
-                className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold"
               >
                 اعتماد الجرد وتسوية الفروقات
-              </button>
+              </MotionButton>
             )}
           </div>
 
@@ -718,7 +757,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           }))
                         }
                         placeholder={String(sys)}
-                        className="w-24 rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-2.5 py-1 text-xs tabular-nums"
+                        className="w-24 rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-2.5 py-1 text-xs tabular-nums"
                       />
                     </td>
                     <td className={`py-2.5 text-left font-bold tabular-nums ${diff === 0 ? '' : diff > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
@@ -755,7 +794,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <div className="glass-panel rounded-2xl p-5 space-y-3">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#5B8DEF]" />
+              <Clock className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
               الأصناف الراكدة / بطيئة الحركة (30+ يوم) ({slowMoving.length})
             </h2>
             {slowMoving.length === 0 ? (
@@ -805,10 +844,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <td className="py-2.5 text-slate-500">{m.reason}</td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 };

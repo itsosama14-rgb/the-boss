@@ -23,6 +23,7 @@ import type {
   Organization,
   ThemeMode,
 } from '../types/manager';
+import { MotionButton, MotionModal } from './MotionPrimitives';
 
 interface LivePreviewWindowProps {
   isOpen: boolean;
@@ -56,8 +57,6 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
-
-  if (!isOpen) return null;
 
   const patchDesign = (partial: Partial<DesignConfig>) => {
     const next = { ...design, ...partial };
@@ -99,18 +98,24 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
         : 'w-full';
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/90 backdrop-blur-md text-slate-100">
+    <MotionModal
+      isOpen={isOpen}
+      onClose={onClose}
+      fullScreen
+      backdropClassName="bg-[#06120E]/92 backdrop-blur-md text-slate-100"
+      ariaLabel="نافذة المعاينة المباشرة والتعديل الفوري"
+    >
       {/* Top Studio Toolbar */}
-      <header className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#101B35]">
+      <header className="px-4 py-3 border-b border-[#7FE0C7]/15 flex flex-wrap items-center justify-between gap-3 bg-[#0B1D17]">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-[#5B8DEF]/20 text-[#5B8DEF]">
-            <Eye className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl ios-glass-icon-active flex items-center justify-center shrink-0">
+            <Eye className="w-5 h-5 text-white relative z-10" />
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold">
               نافذة المعاينة المباشرة والتعديل الفوري على التصميم والعناصر
             </h2>
-            <p className="text-[11px] text-[#C5CBD6]">
+            <p className="text-[11px] text-[#B8D6CD]">
               انقر على أي عنصر في المعاينة أو استخدم أدوات التخصيص الفورية لمعاينة التغيير مباشرة وحفظه
             </p>
           </div>
@@ -118,13 +123,13 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Viewport Switcher */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white/5 border border-white/10">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-white/5 border border-[#7FE0C7]/15">
             <button
               type="button"
               onClick={() => setViewport('desktop')}
               title="حاسوب"
               className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                viewport === 'desktop' ? 'bg-[#5B8DEF] text-white' : 'text-[#C5CBD6]'
+                viewport === 'desktop' ? 'bg-[#1CA88A] text-white' : 'text-[#B8D6CD]'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -135,7 +140,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
               onClick={() => setViewport('tablet')}
               title="لوحي"
               className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                viewport === 'tablet' ? 'bg-[#5B8DEF] text-white' : 'text-[#C5CBD6]'
+                viewport === 'tablet' ? 'bg-[#1CA88A] text-white' : 'text-[#B8D6CD]'
               }`}
             >
               <Tablet className="w-3.5 h-3.5" />
@@ -146,7 +151,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
               onClick={() => setViewport('mobile')}
               title="هاتف أندرويد"
               className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                viewport === 'mobile' ? 'bg-[#5B8DEF] text-white' : 'text-[#C5CBD6]'
+                viewport === 'mobile' ? 'bg-[#1CA88A] text-white' : 'text-[#B8D6CD]'
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -157,27 +162,27 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="px-3 py-1.5 rounded-xl border border-white/15 text-xs flex items-center gap-1.5 hover:bg-white/10"
+            className="px-3 py-1.5 rounded-xl border border-[#7FE0C7]/20 text-xs flex items-center gap-1.5 hover:bg-white/10"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             إعادة ضبط
           </button>
 
-          <button
+          <MotionButton
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-1.5 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#4a7de0]"
+            className="px-4 py-1.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 hover:brightness-110"
           >
             {savedOk ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
             {saving ? 'جارٍ الحفظ...' : savedOk ? 'تم الحفظ' : 'حفظ التعديلات'}
-          </button>
+          </MotionButton>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق نافذة المعاينة"
-            className="p-2 rounded-xl border border-white/15 hover:bg-white/10"
+            className="p-2 rounded-xl border border-[#7FE0C7]/20 hover:bg-white/10"
           >
             <X className="w-4 h-4" />
           </button>
@@ -187,13 +192,13 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
       {/* Split Workspace: Live Interactive Canvas + Instant Element Editor */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
         {/* Inspector Panel */}
-        <aside className="lg:col-span-4 border-l border-white/10 bg-[#172544] p-4 overflow-y-auto space-y-4">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#101B35]">
+        <aside className="lg:col-span-4 border-l border-[#7FE0C7]/15 bg-[#0F3D36] p-4 overflow-y-auto space-y-4">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B1D17]">
             <button
               type="button"
               onClick={() => setInspectorTab('design')}
               className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                inspectorTab === 'design' ? 'bg-[#5B8DEF] text-white' : 'text-[#C5CBD6]'
+                inspectorTab === 'design' ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white' : 'text-[#B8D6CD]'
               }`}
             >
               <Palette className="w-3.5 h-3.5" />
@@ -206,7 +211,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                 setSelectedElement('invoice');
               }}
               className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                inspectorTab === 'invoice' ? 'bg-[#5B8DEF] text-white' : 'text-[#C5CBD6]'
+                inspectorTab === 'invoice' ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white' : 'text-[#B8D6CD]'
               }`}
             >
               <Receipt className="w-3.5 h-3.5" />
@@ -214,9 +219,9 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
             </button>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#101B35]/60 border border-white/10 text-xs">
+          <div className="p-3 rounded-xl bg-[#0B1D17]/65 border border-[#7FE0C7]/15 text-xs">
             العنصر المحدد في المعاينة:{' '}
-            <strong className="text-[#5B8DEF]">
+            <strong className="text-[#7FE0C7]">
               {selectedElement === 'header'
                 ? 'الترويسة والشريط العلوي'
                 : selectedElement === 'sidebar'
@@ -230,18 +235,18 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
           {inspectorTab === 'design' ? (
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-[#C5CBD6] mb-1">العنوان المخصص للترويسة</label>
+                <label className="block text-[#B8D6CD] mb-1">العنوان المخصص للترويسة</label>
                 <input
                   type="text"
                   value={design.customHeaderTitle}
                   onChange={(e) => patchDesign({ customHeaderTitle: e.target.value })}
-                  className="w-full rounded-xl border border-white/15 bg-[#101B35] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-3 py-2 text-sm text-white"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">اللون الأساسي (Primary)</label>
+                  <label className="block text-[#B8D6CD] mb-1">اللون الأساسي (Primary)</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
@@ -253,7 +258,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">لون التمييز والأزرار (Accent)</label>
+                  <label className="block text-[#B8D6CD] mb-1">لون التمييز والأزرار (Accent)</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
@@ -268,7 +273,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-[#C5CBD6]">ضبابية الزجاج (Glass Blur)</span>
+                  <span className="text-[#B8D6CD]">ضبابية الزجاج (Glass Blur)</span>
                   <span className="font-mono-tabular">{design.glassBlurPx}px</span>
                 </div>
                 <input
@@ -283,7 +288,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-[#C5CBD6]">شفافية السطوح (Surface Opacity)</span>
+                  <span className="text-[#B8D6CD]">شفافية السطوح (Surface Opacity)</span>
                   <span className="font-mono-tabular">{design.surfaceOpacity}%</span>
                 </div>
                 <input
@@ -298,7 +303,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-[#C5CBD6]">استدارة الحواف (Corner Radius)</span>
+                  <span className="text-[#B8D6CD]">استدارة الحواف (Corner Radius)</span>
                   <span className="font-mono-tabular">{design.cornerRadiusPx}px</span>
                 </div>
                 <input
@@ -313,22 +318,22 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">نمط القائمة الجانبية</label>
+                  <label className="block text-[#B8D6CD] mb-1">نمط القائمة الجانبية</label>
                   <select
                     value={design.sidebarStyle}
                     onChange={(e) => patchDesign({ sidebarStyle: e.target.value as 'floating' | 'docked' })}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2"
                   >
                     <option value="floating">عائمة (AppGlassy)</option>
                     <option value="docked">مثبتة (Docked)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">كثافة العناصر</label>
+                  <label className="block text-[#B8D6CD] mb-1">كثافة العناصر</label>
                   <select
                     value={design.density}
                     onChange={(e) => patchDesign({ density: e.target.value as 'comfortable' | 'compact' })}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2"
                   >
                     <option value="comfortable">مريحة</option>
                     <option value="compact">مضغوطة</option>
@@ -338,11 +343,11 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">المظهر العام</label>
+                  <label className="block text-[#B8D6CD] mb-1">المظهر العام</label>
                   <select
                     value={theme}
                     onChange={(e) => onChangeTheme(e.target.value as ThemeMode)}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2"
                   >
                     <option value="dark">داكن (Dark)</option>
                     <option value="light">فاتح (Light)</option>
@@ -350,11 +355,11 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">الاتجاه واللغة</label>
+                  <label className="block text-[#B8D6CD] mb-1">الاتجاه واللغة</label>
                   <select
                     value={lang}
                     onChange={(e) => onChangeLang(e.target.value as AppLang)}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2"
                   >
                     <option value="ar">العربية (RTL)</option>
                     <option value="en">English (LTR)</option>
@@ -374,51 +379,51 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
           ) : (
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-[#C5CBD6] mb-1">عنوان الفاتورة الرئيسي</label>
+                <label className="block text-[#B8D6CD] mb-1">عنوان الفاتورة الرئيسي</label>
                 <input
                   type="text"
                   value={invoice.headerTitle}
                   onChange={(e) => patchInvoice({ headerTitle: e.target.value })}
-                  className="w-full rounded-xl border border-white/15 bg-[#101B35] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-3 py-2 text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-[#C5CBD6] mb-1">العنوان الفرعي / الترحيب</label>
+                <label className="block text-[#B8D6CD] mb-1">العنوان الفرعي / الترحيب</label>
                 <input
                   type="text"
                   value={invoice.headerSubtitle}
                   onChange={(e) => patchInvoice({ headerSubtitle: e.target.value })}
-                  className="w-full rounded-xl border border-white/15 bg-[#101B35] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-3 py-2 text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-[#C5CBD6] mb-1">ملاحظة أسفل الفاتورة</label>
+                <label className="block text-[#B8D6CD] mb-1">ملاحظة أسفل الفاتورة</label>
                 <textarea
                   rows={2}
                   value={invoice.footerNote}
                   onChange={(e) => patchInvoice({ footerNote: e.target.value })}
-                  className="w-full rounded-xl border border-white/15 bg-[#101B35] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-3 py-2 text-xs text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">حجم الورق</label>
+                  <label className="block text-[#B8D6CD] mb-1">حجم الورق</label>
                   <select
                     value={invoice.paperSize}
                     onChange={(e) => patchInvoice({ paperSize: e.target.value as '80mm' | 'A4' })}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2"
                   >
                     <option value="80mm">حراري 80mm</option>
                     <option value="A4">ورق قياسي A4</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#C5CBD6] mb-1">الرقم الضريبي</label>
+                  <label className="block text-[#B8D6CD] mb-1">الرقم الضريبي</label>
                   <input
                     type="text"
                     value={invoice.taxNumber}
                     onChange={(e) => patchInvoice({ taxNumber: e.target.value })}
-                    className="w-full rounded-xl border border-white/15 bg-[#101B35] px-2.5 py-2 font-mono-tabular"
+                    className="w-full rounded-xl border border-[#7FE0C7]/20 bg-[#0B1D17] px-2.5 py-2 font-mono-tabular"
                   />
                 </div>
               </div>
@@ -460,12 +465,12 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
         </aside>
 
         {/* Live Interactive Canvas */}
-        <main className="lg:col-span-8 p-6 overflow-auto bg-[#0b1326] flex justify-center items-start">
+        <main className="lg:col-span-8 p-6 overflow-auto bg-[#071510] flex justify-center items-start">
           <div
-            className={`${frameWidthClass} transition-all duration-200 border border-white/15 overflow-hidden shadow-2xl`}
+            className={`${frameWidthClass} transition-all duration-200 border border-[#7FE0C7]/20 overflow-hidden shadow-2xl`}
             style={{
-              backgroundColor: theme === 'light' ? '#F1F5F9' : design.primaryColor,
-              color: theme === 'light' ? '#0F172A' : '#FFFFFF',
+              backgroundColor: theme === 'light' ? '#F3FAF7' : design.primaryColor,
+              color: theme === 'light' ? '#0B1D17' : '#FFFFFF',
               borderRadius: `${design.cornerRadiusPx}px`,
             }}
           >
@@ -478,14 +483,14 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                     setSelectedElement('sidebar');
                     setInspectorTab('design');
                   }}
-                  className={`w-52 shrink-0 p-3 space-y-2 cursor-pointer border border-transparent hover:border-[#5B8DEF] transition ${
-                    design.sidebarStyle === 'floating' ? 'm-3' : 'border-l border-white/10'
+                  className={`w-52 shrink-0 p-3 space-y-2 cursor-pointer border border-transparent hover:border-[#1CA88A] transition ${
+                    design.sidebarStyle === 'floating' ? 'm-3' : 'border-l border-[#7FE0C7]/15'
                   }`}
                   style={{
                     backgroundColor:
                       theme === 'light'
                         ? `rgba(255,255,255,${design.surfaceOpacity / 100})`
-                        : `rgba(23,37,68,${design.surfaceOpacity / 100})`,
+                        : `rgba(15,61,54,${design.surfaceOpacity / 100})`,
                     backdropFilter: `blur(${design.glassBlurPx}px)`,
                     borderRadius: design.sidebarStyle === 'floating' ? `${design.cornerRadiusPx}px` : '0px',
                   }}
@@ -518,12 +523,12 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                       setSelectedElement('header');
                       setInspectorTab('design');
                     }}
-                    className="p-4 cursor-pointer border border-white/10 hover:border-[#5B8DEF] transition flex items-center justify-between"
+                    className="p-4 cursor-pointer border border-[#7FE0C7]/15 hover:border-[#1CA88A] transition flex items-center justify-between"
                     style={{
                       backgroundColor:
                         theme === 'light'
                           ? `rgba(255,255,255,${design.surfaceOpacity / 100})`
-                          : `rgba(23,37,68,${design.surfaceOpacity / 100})`,
+                          : `rgba(15,61,54,${design.surfaceOpacity / 100})`,
                       backdropFilter: `blur(${design.glassBlurPx}px)`,
                       borderRadius: `${design.cornerRadiusPx}px`,
                     }}
@@ -559,12 +564,12 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                   ].map((c) => (
                     <div
                       key={c.label}
-                      className="p-3.5 border border-white/10 hover:border-[#5B8DEF] transition"
+                      className="p-3.5 border border-[#7FE0C7]/15 hover:border-[#1CA88A] transition"
                       style={{
                         backgroundColor:
                           theme === 'light'
                             ? `rgba(255,255,255,${design.surfaceOpacity / 100})`
-                            : `rgba(23,37,68,${design.surfaceOpacity / 100})`,
+                            : `rgba(15,61,54,${design.surfaceOpacity / 100})`,
                         backdropFilter: `blur(${design.glassBlurPx}px)`,
                         borderRadius: `${design.cornerRadiusPx}px`,
                       }}
@@ -581,7 +586,7 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
                     setSelectedElement('invoice');
                     setInspectorTab('invoice');
                   }}
-                  className="cursor-pointer bg-white text-slate-900 p-4 border-2 border-transparent hover:border-[#5B8DEF] transition mx-auto"
+                  className="cursor-pointer bg-white text-slate-900 p-4 border-2 border-transparent hover:border-[#1CA88A] transition mx-auto"
                   style={{
                     maxWidth: invoice.paperSize === '80mm' ? '320px' : '100%',
                     borderRadius: `${Math.min(14, design.cornerRadiusPx)}px`,
@@ -614,6 +619,6 @@ export const LivePreviewWindow: React.FC<LivePreviewWindowProps> = ({
           </div>
         </main>
       </div>
-    </div>
+    </MotionModal>
   );
 };

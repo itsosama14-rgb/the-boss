@@ -17,6 +17,7 @@ import type {
   Store,
   SyncQueueItem,
 } from '../types/manager';
+import { SECTION_ICON_COLORS } from '../utils/iconColors';
 
 interface DevicesSyncViewProps {
   org: Organization;
@@ -115,26 +116,41 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
   };
 
   const deviceIcon = (t: DeviceRecord['deviceType']) => {
-    if (t === 'android_phone') return <Smartphone className="w-4 h-4 text-[#5B8DEF]" />;
-    if (t === 'warehouse_tablet') return <Tablet className="w-4 h-4 text-[#5B8DEF]" />;
-    return <Laptop className="w-4 h-4 text-[#5B8DEF]" />;
+    const icon =
+      t === 'android_phone' ? (
+        <Smartphone className="w-4 h-4" />
+      ) : t === 'warehouse_tablet' ? (
+        <Tablet className="w-4 h-4" />
+      ) : (
+        <Laptop className="w-4 h-4" />
+      );
+    return (
+      <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${SECTION_ICON_COLORS.devices.glassTint} ${SECTION_ICON_COLORS.devices.iconText} flex items-center justify-center shrink-0`}>
+        {icon}
+      </span>
+    );
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">إدارة الأجهزة والمزامنة السحابية</h1>
-          <p className="text-xs text-slate-500 dark:text-[#C5CBD6] mt-0.5">
-            ربط أجهزة أندرويد والكمبيوتر ونقاط البيع، سحب الصلاحية، ومراقبة طابور العمليات غير المتصلة
-          </p>
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-[12px] ios-glass-icon ${SECTION_ICON_COLORS.devices.glassTint} ${SECTION_ICON_COLORS.devices.iconText} flex items-center justify-center shrink-0`}>
+            <Laptop className="w-5 h-5 relative z-10" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold">إدارة الأجهزة والمزامنة السحابية</h1>
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">
+              ربط أجهزة أندرويد والكمبيوتر ونقاط البيع، سحب الصلاحية، ومراقبة طابور العمليات غير المتصلة
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleManualSync}
           disabled={syncing || !isOnline}
-          className="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-50"
+          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-50 shadow-sm hover:opacity-95 transition"
         >
           <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
           مزامنة الآن ({syncQueue.length} بانتظار الرفع)
@@ -203,7 +219,7 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form onSubmit={handleRegisterDevice} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
           <h2 className="text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#5B8DEF]" />
+            <Plus className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
             تسجيل جهاز جديد
           </h2>
           <input
@@ -211,12 +227,12 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
             value={devName}
             onChange={(e) => setDevName(e.target.value)}
             placeholder="اسم الجهاز (مثال: جوال كاشير الفرع الأول)"
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#101B35]/60 px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
           />
           <select
             value={devType}
             onChange={(e) => setDevType(e.target.value as DeviceRecord['deviceType'])}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
           >
             <option value="android_phone">هاتف أندرويد (PWA)</option>
             <option value="pos_terminal">جهاز نقطة بيع (POS)</option>
@@ -226,7 +242,7 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
           <select
             value={storeId || stores[0]?.id || ''}
             onChange={(e) => setStoreId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
           >
             {stores.map((s) => (
               <option key={s.id} value={s.id}>
@@ -237,7 +253,7 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
           <select
             value={branchId || branches[0]?.id || ''}
             onChange={(e) => setBranchId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101B35] px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
           >
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -245,7 +261,7 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
               </option>
             ))}
           </select>
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-[#5B8DEF] text-white text-sm font-semibold">
+          <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
             تسجيل الجهاز
           </button>
         </form>
@@ -263,7 +279,7 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
                   <p className="text-sm font-bold">
                     {d.name}{' '}
                     {d.id === currentDeviceId && (
-                      <span className="text-[11px] text-[#5B8DEF] font-medium">(هذا الجهاز الحالي)</span>
+                      <span className="text-[11px] text-[#0F6B5B] dark:text-[#7FE0C7] font-medium">(هذا الجهاز الحالي)</span>
                     )}
                   </p>
                   <p className="text-xs text-slate-500">
