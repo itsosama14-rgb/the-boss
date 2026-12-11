@@ -1,10 +1,15 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -40,7 +45,21 @@ try {
 }
 
 export const db = firestoreInstance;
-export const auth = getAuth(app);
+
+function initializeFirebaseAuth() {
+  if (!Capacitor.isNativePlatform()) return getAuth(app);
+  try {
+    return initializeAuth(app, { persistence: indexedDBLocalPersistence });
+  } catch (error) {
+    // Another module may have initialized Auth before this module was evaluated.
+    if ((error as { code?: string })?.code === 'auth/already-initialized') {
+      return getAuth(app);
+    }
+    throw error;
+  }
+}
+
+export const auth = initializeFirebaseAuth();
 export const googleAuthProvider = new GoogleAuthProvider();
 
 export async function testConnection(): Promise<boolean> {
@@ -150,8 +169,16 @@ export function translateAuthErrorAr(error: unknown): string {
 
 export const signInWithGoogle = async () => {
   await auth.authStateReady();
+  if (Capacitor.isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle({
+      skipNativeAuth: true,
+    });
+    const credential = GoogleAuthProvider.credential(result.credential?.idToken);
+    return signInWithCredential(auth, credential);
+  }
   return signInWithPopup(auth, googleAuthProvider);
 };
+
 export const signInWithEmail = async (email: string, password: string) => {
   await auth.authStateReady();
   return signInWithEmailAndPassword(auth, email.trim(), password);
