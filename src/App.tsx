@@ -247,7 +247,7 @@ export default function App() {
   );
 
   const bootstrapUser = useCallback(async () => {
-    if (!currentUser || !currentUser.emailVerified) return;
+    if (!currentUser) return;
     setLoadingWorkspace(true);
     setWorkspaceError('');
     try {
@@ -278,7 +278,7 @@ export default function App() {
   }, [currentUser, loadOrganization]);
 
   useEffect(() => {
-    if (authReady && currentUser && currentUser.emailVerified) {
+    if (authReady && currentUser) {
       void bootstrapUser();
     }
   }, [authReady, currentUser, bootstrapUser]);
@@ -290,7 +290,7 @@ export default function App() {
 
   const handleChangeTheme = async (next: ThemeMode) => {
     setTheme(next);
-    if (currentUser && currentUser.emailVerified) {
+    if (currentUser) {
       try {
         await updateUserPreferences(currentUser.uid, { preferredTheme: next });
       } catch {
@@ -435,8 +435,8 @@ export default function App() {
     );
   }
 
-  // Gate 1: Auth & Email Verification
-  if (!currentUser || !currentUser.emailVerified) {
+  // Gate 1: Authentication
+  if (!currentUser) {
     return (
       <MotionConfig reducedMotion="user">
         <AuthView
