@@ -20,7 +20,6 @@ import {
   registerWithEmail,
   resendVerificationEmail,
   signInWithEmail,
-  signInWithGoogle,
   translateAuthErrorAr,
 } from '../lib/firebase';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -57,8 +56,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onRefreshVerification,
   onSignOut,
 }) => {
-  const needsEmailVerification = Boolean(currentUser && !currentUser.emailVerified);
-  const [mode, setMode] = useState<AuthScreenMode>(needsEmailVerification ? 'verify' : 'welcome');
+  const [mode, setMode] = useState<AuthScreenMode>('welcome');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -67,25 +65,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [successMsg, setSuccessMsg] = useState('');
   const reduced = Boolean(useReducedMotion());
 
-  const activeMode: AuthScreenMode = needsEmailVerification ? 'verify' : mode;
+  const activeMode: AuthScreenMode = mode;
 
   const switchMode = (nextMode: AuthScreenMode) => {
     setErrorMsg('');
     setSuccessMsg('');
     setMode(nextMode);
-  };
-
-  const handleGoogleLogin = async () => {
-    setErrorMsg('');
-    setSuccessMsg('');
-    setLoading(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setErrorMsg(translateAuthErrorAr(err));
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -117,8 +102,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
     setLoading(true);
     try {
       await registerWithEmail(email, password, displayName);
-      setSuccessMsg('تم إنشاء الحساب وإرسال رابط التحقق إلى بريدك الإلكتروني.');
-      setMode('verify');
+      setSuccessMsg('تم إنشاء الحساب بنجاح. يمكنك البدء باستخدام MANAGER.');
+      setMode('welcome');
     } catch (err) {
       setErrorMsg(translateAuthErrorAr(err));
     } finally {
@@ -337,16 +322,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     اختر طريقة الدخول للوصول إلى منشآتك ومتاجرك.
                   </p>
                 </div>
-
-                <MotionButton
-                  type="button"
-                  disabled={loading}
-                  onClick={handleGoogleLogin}
-                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white font-semibold text-sm hover:brightness-110 transition shadow-sm flex items-center justify-center gap-2"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  {loading ? 'جارٍ تسجيل الدخول...' : 'الدخول السريع بحساب Google'}
-                </MotionButton>
 
                 <div className="relative flex py-2 items-center">
                   <div className="flex-grow border-t border-emerald-900/12 dark:border-[#7FE0C7]/15" />
