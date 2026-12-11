@@ -301,7 +301,7 @@ export default function App() {
 
   const handleChangeLang = async (next: AppLang) => {
     setLang(next);
-    if (currentUser && currentUser.emailVerified) {
+    if (currentUser) {
       try {
         await updateUserPreferences(currentUser.uid, { preferredLang: next });
       } catch {
