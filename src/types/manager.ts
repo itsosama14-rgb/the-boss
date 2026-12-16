@@ -113,6 +113,7 @@ export interface Organization {
   name: string;
   businessType: BusinessType;
   ownerId: string;
+  ownerEmail?: string;
   baseCurrency: string;
   taxRate: number;
   setupCompleted: boolean;
@@ -183,6 +184,9 @@ export interface EmployeeProfile extends OrgChildBase {
   name: string;
   email: string;
   phone: string;
+  employmentCode?: string;
+  firstLoginVerified?: boolean;
+  trustedDeviceIds?: string[];
   roleKey: string;
   permissions: PermissionKey[];
   storeIds: string[];
@@ -193,6 +197,27 @@ export interface EmployeeProfile extends OrgChildBase {
   lockedUntil?: string | null;
   isActive: boolean;
   maxDiscountPercent: number;
+}
+
+export interface EmployeeAccessRequest {
+  id: string;
+  orgId: string;
+  employeeId: string;
+  employeeName: string;
+  employeeEmail: string;
+  employmentCode: string;
+  accessCode6: string;
+  status: 'pending' | 'approved' | 'used' | 'expired' | 'revoked';
+  expiresAt: string;
+  createdAt?: string;
+}
+
+export interface ScopedEmployeeSession {
+  sessionToken: string;
+  orgId: string;
+  orgName: string;
+  employee: EmployeeProfile;
+  expiresAt: string;
 }
 
 export interface DeviceRecord extends OrgChildBase {
@@ -405,6 +430,10 @@ export interface SalePaymentSplit {
   methodName: string;
   methodType: PaymentMethodType;
   amount: number;
+  receiptUrl?: string;
+  transferReference?: string;
+  providerName?: string;
+  pendingVerification?: boolean;
 }
 
 export interface Sale extends OrgChildBase {
@@ -503,6 +532,13 @@ export interface PaymentRecord extends OrgChildBase {
   baseCurrency: string;
   amount: number;
   amountBase: number;
+  receiptUrl?: string;
+  transferReference?: string;
+  providerName?: string;
+  transferStatus?: 'pending_verification' | 'confirmed' | 'rejected';
+  accountCredited?: boolean;
+  verifiedAt?: string;
+  verifiedBy?: string;
   employeeId: string;
   employeeName: string;
   notes: string;

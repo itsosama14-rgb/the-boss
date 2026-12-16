@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Copy, Printer, Share2, X } from 'lucide-react';
+import { Copy, ExternalLink, Printer, Share2, X } from 'lucide-react';
 import type { AppLang, Customer, Organization, Sale } from '../types/manager';
 import { DEFAULT_INVOICE_CONFIG } from '../services/firestoreService';
 import { formatMoney } from '../utils/i18n';
 import { UTILITY_ICON_COLORS } from '../utils/iconColors';
+import { sanitizeExternalReceiptUrl } from '../utils/urlValidation';
 import { BarcodeSvg } from './BarcodeToolsModal';
 import { MotionButton, MotionModal } from './MotionPrimitives';
 
@@ -217,14 +218,39 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
           </div>
 
           {sale.payments.length > 0 && (
-            <div className="border-t border-dashed border-slate-300 pt-2 text-[11px] space-y-0.5">
+            <div className="border-t border-dashed border-slate-300 pt-2 text-[11px] space-y-1">
               <p className="font-semibold text-slate-600">تفاصيل الدفع:</p>
-              {sale.payments.map((p, idx) => (
-                <div key={idx} className="flex justify-between">
-                  <span>{p.methodName}</span>
-                  <span className="tabular-nums">{formatMoney(p.amount, sale.currency, lang)}</span>
-                </div>
-              ))}
+              {sale.payments.map((p, idx) => {
+                const safeUrl = sanitizeExternalReceiptUrl(p.receiptUrl);
+                return (
+                  <div key={idx} className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span>
+                        {p.methodName}
+                        {p.providerName ? ` (${p.providerName})` : ''}
+                        {p.pendingVerification ? ' — بانتظار التأكيد' : ''}
+                      </span>
+                      <span className="tabular-nums">{formatMoney(p.amount, sale.currency, lang)}</span>
+                    </div>
+                    {(p.transferReference || safeUrl) && (
+                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                        <span>{p.transferReference ? `مرجع: ${p.transferReference}` : ''}</span>
+                        {safeUrl && (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#0F6B5B] font-semibold underline no-print"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            عرض الوصل
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 

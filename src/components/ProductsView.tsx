@@ -27,7 +27,7 @@ import type {
   Store,
   Supplier,
 } from '../types/manager';
-import { detectBarcodeFormat, generateInternalEan13 } from '../utils/barcodeLogic';
+import { detectBarcodeFormat, findProductOrVariantByBarcode, generateInternalEan13 } from '../utils/barcodeLogic';
 import { arabicMatch, formatMoney, MOVEMENT_LABELS } from '../utils/i18n';
 import { parseProductsCsv } from '../utils/inventoryLogic';
 import { MOTION_EASE } from '../utils/motionPresets';
@@ -36,6 +36,8 @@ import {
   AnimatedAlertBanner,
   MotionButton,
   MotionModal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
   StockLevelMeter,
 } from './MotionPrimitives';
 
@@ -475,7 +477,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 resetForm();
                 setShowProductForm((v) => !v);
               }}
-              className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
+              className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity"
             >
               <PackagePlus className="w-4 h-4" />
               إضافة منتج
@@ -487,8 +489,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
+      <MotionStaggerGrid className="space-y-6">
       {/* Search & Filters */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <MotionStaggerItem className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
           <input
@@ -549,7 +552,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </button>
           </div>
         )}
-      </div>
+      </MotionStaggerItem>
 
       {/* Add / Edit Product Form */}
       <AnimatePresence initial={false}>
@@ -726,7 +729,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           <MotionButton
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition-opacity"
           >
             {saving ? 'جارٍ الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة المنتج للكتالوج'}
           </MotionButton>
@@ -735,7 +738,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       </AnimatePresence>
 
       {/* Products Table */}
-      <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+      <MotionStaggerItem className="glass-panel rounded-2xl p-5 overflow-x-auto">
         {filteredProducts.length === 0 ? (
           <div className="py-12 text-center space-y-3">
             <p className="text-sm text-slate-500 dark:text-[#B8D6CD]">
@@ -873,7 +876,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </tbody>
           </table>
         )}
-      </div>
+      </MotionStaggerItem>
+      </MotionStaggerGrid>
 
       {/* Category Modal */}
       <MotionModal
@@ -1063,7 +1067,30 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       <CameraScannerModal
         isOpen={cameraOpen}
         onClose={() => setCameraOpen(false)}
-        onDetected={(code) => setSearchQuery(code)}
+        onDetected={(rawCode) => {
+          const clean = rawCode.trim();
+          if (!clean) return;
+          setErrorMsg('');
+          const hit = findProductOrVariantByBarcode({ barcode: clean, products, variants });
+          if (hit.found && hit.product) {
+            if (canManage) {
+              openEdit(hit.product);
+              setStatusMsg(`✓ تم مسح الباركود (${clean}) وفتح بيانات المنتج (${hit.product.name}) تلقائياً.`);
+            } else {
+              setSearchQuery(clean);
+              setStatusMsg(`✓ تم العثور على المنتج (${hit.product.name}).`);
+            }
+            return;
+          }
+          if (canManage) {
+            resetForm();
+            setBarcode(clean);
+            setShowProductForm(true);
+            setStatusMsg(`✓ تم مسح الباركود الجديد (${clean}) وفتح شاشة تعبئة البيانات تلقائياً.`);
+          } else {
+            setSearchQuery(clean);
+          }
+        }}
       />
     </div>
   );

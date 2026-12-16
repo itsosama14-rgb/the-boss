@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
-import { authFetch } from '../lib/firebase';
-import { createOrganizationFromWizard } from '../services/firestoreService';
+import {
+  createOrganizationFromWizard,
+  generateEmploymentCode,
+  generateUniqueEmploymentCodeFromDb,
+} from '../services/supabaseService';
+import { hashPinSafe } from '../utils/pinClient';
 import type { BusinessType, PaymentMethodType } from '../types/manager';
 import { BUSINESS_TYPES, CURRENCY_CATALOG, DEFAULT_PAYMENT_METHODS } from '../utils/i18n';
 import { BUILT_IN_ROLES } from '../utils/rbac';
@@ -124,30 +128,29 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
         name: string;
         email: string;
         phone: string;
+        employmentCode?: string;
         roleKey: string;
         pinHash?: string;
         pinSalt?: string;
       }> = [];
 
-      for (const emp of employees) {
+      for (let idx = 0; idx < employees.length; idx++) {
+        const emp = employees[idx];
         let pinHash: string | undefined;
         let pinSalt: string | undefined;
         if (emp.pin.trim()) {
-          const res = await authFetch('/api/pin/hash', {
-            method: 'POST',
-            body: JSON.stringify({ pin: emp.pin.trim() }),
-          });
-          const data = (await res.json()) as { hash?: string; salt?: string; error?: string };
-          if (!res.ok) {
-            throw new Error(data.error || 'تعذر تشفير رمز PIN على الخادم.');
-          }
-          pinHash = data.hash;
-          pinSalt = data.salt;
+          const hashed = await hashPinSafe(emp.pin.trim());
+          pinHash = hashed.hash;
+          pinSalt = hashed.salt;
         }
+        const uniqueCode = await generateUniqueEmploymentCodeFromDb(idx).catch(() =>
+          generateEmploymentCode(idx),
+        );
         hashedEmployees.push({
           name: emp.name.trim(),
           email: emp.email.trim(),
           phone: emp.phone.trim(),
+          employmentCode: uniqueCode,
           roleKey: emp.roleKey,
           pinHash,
           pinSalt,
@@ -498,7 +501,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                       next[idx] = { ...next[idx], email: e.target.value };
                       setEmployees(next);
                     }}
-                    placeholder="البريد (اختياري)"
+                    placeholder="البريد الإلكتروني (لإنشاء كود 6 أرقام)"
                     className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
                   />
                   <select

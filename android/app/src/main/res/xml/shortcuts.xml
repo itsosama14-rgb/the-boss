@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutId="pos_camera"
+        android:shortcutLongLabel="@string/pos_shortcut_long"
+        android:shortcutShortLabel="@string/pos_shortcut_short">
+        <intent
+            android:action="com.manager.storeapp.OPEN_POS_CAMERA"
+            android:targetClass="com.manager.storeapp.MainActivity"
+            android:targetPackage="com.manager.storeapp" />
+    </shortcut>
+</shortcuts>

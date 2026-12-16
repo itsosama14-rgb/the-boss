@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Send, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { authFetch } from '../lib/firebase';
+import { authFetch } from '../lib/supabase';
 import { buildDialogVariants, MOTION_EASE } from '../utils/motionPresets';
 import type {
   Customer,
@@ -164,7 +164,7 @@ export const ManagerAiWidget: React.FC<ManagerAiWidgetProps> = ({
 
           const res = await authFetch('/api/ai/query', {
             method: 'POST',
-            body: JSON.stringify({ question: clean, context: contextPayload }),
+            body: JSON.stringify({ question: clean, authorizedContext: contextPayload }),
           });
           if (res.ok) {
             reply = (await res.json()) as AiAssistantReply;

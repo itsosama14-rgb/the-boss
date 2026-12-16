@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MANAGER</string>
+    <string name="title_activity_main">MANAGER</string>
+    <string name="package_name">com.manager.storeapp</string>
+    <string name="custom_url_scheme">com.manager.storeapp</string>
+    <string name="pos_shortcut_short">نقطة البيع</string>
+    <string name="pos_shortcut_long">فتح نقطة البيع والكاميرا</string>
+    <string name="pos_widget_subtitle">فتح الكاميرا والبيع السريع</string>
+</resources>

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, Bell, CheckCheck } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { saveOrgDoc } from '../services/firestoreService';
+import { saveOrgDoc } from '../services/supabaseService';
 import type {
   CashSession,
   DeviceRecord,
@@ -15,7 +15,11 @@ import type {
 import { computeExpiringProducts } from '../utils/inventoryLogic';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import { buildToastVariants } from '../utils/motionPresets';
-import { MotionButton } from './MotionPrimitives';
+import {
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface NotificationsViewProps {
   org: Organization;
@@ -144,7 +148,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       </div>
 
       {/* Live Computed System Alerts */}
-      <div className="space-y-3">
+      <MotionStaggerGrid className="space-y-6">
+      <MotionStaggerItem className="space-y-3">
         <h2 className="text-sm font-bold">التنبيهات النشطة من واقع البيانات</h2>
         {autoAlerts.length === 0 ? (
           <div className="glass-panel rounded-2xl p-6 text-center text-sm text-slate-500 dark:text-[#B8D6CD]">
@@ -155,7 +160,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             {autoAlerts.map((a) => (
               <motion.div
                 key={a.id}
-                layout={!reduced}
                 variants={buildToastVariants('ar', reduced)}
                 initial="initial"
                 animate="animate"
@@ -169,15 +173,17 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  <AlertTriangle
-                    className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  <span
+                    className={`w-9 h-9 rounded-xl ios-glass-icon flex items-center justify-center shrink-0 mt-0.5 ${
                       a.severity === 'error'
-                        ? 'text-red-500'
+                        ? '!bg-red-500/14 !border-red-500/35 text-red-500'
                         : a.severity === 'warning'
-                          ? 'text-amber-500'
-                          : 'text-[#0F6B5B] dark:text-[#7FE0C7]'
+                          ? '!bg-amber-500/15 !border-amber-500/35 text-amber-500'
+                          : '!bg-emerald-500/14 !border-emerald-500/35 text-[#0F6B5B] dark:text-[#7FE0C7]'
                     }`}
-                  />
+                  >
+                    <AlertTriangle className="w-4 h-4 relative z-10" />
+                  </span>
                   <div>
                     <p className="text-sm font-bold">{a.title}</p>
                     <p className="text-xs text-slate-600 dark:text-[#B8D6CD] mt-0.5">{a.message}</p>
@@ -186,7 +192,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 <MotionButton
                   type="button"
                   onClick={() => onNavigate(a.targetSection)}
-                  className="px-3.5 py-1.5 rounded-xl bg-[#0F6B5B]/12 dark:bg-[#1CA88A]/18 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-semibold hover:bg-[#0F6B5B]/20 dark:hover:bg-[#1CA88A]/28 transition"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0F6B5B]/12 dark:bg-[#1CA88A]/18 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-semibold hover:bg-[#0F6B5B]/20 dark:hover:bg-[#1CA88A]/28 transition-colors"
                 >
                   فتح القسم
                 </MotionButton>
@@ -194,17 +200,16 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             ))}
           </AnimatePresence>
         )}
-      </div>
+      </MotionStaggerItem>
 
       {/* Saved Notifications */}
       {notifications.length > 0 && (
-        <div className="space-y-3">
+        <MotionStaggerItem className="space-y-3">
           <h2 className="text-sm font-bold">سجل التنبيهات المحفوظة</h2>
           <AnimatePresence initial={false}>
             {notifications.map((n) => (
               <motion.div
                 key={n.id}
-                layout={!reduced}
                 variants={buildToastVariants('ar', reduced)}
                 initial="initial"
                 animate="animate"
@@ -228,8 +233,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               </motion.div>
             ))}
           </AnimatePresence>
-        </div>
+        </MotionStaggerItem>
       )}
+      </MotionStaggerGrid>
     </div>
   );
 };

@@ -599,7 +599,7 @@ export const AppGlassySidebar: React.FC<AppGlassySidebarProps> = ({
       <motion.aside
         initial={false}
         animate={{ width: collapsed ? 78 : 272 }}
-        transition={{ duration: reduced ? 0.01 : 0.28, ease: MOTION_EASE }}
+        transition={{ duration: reduced ? 0.01 : 0.2, ease: MOTION_EASE }}
         className={`hidden md:flex flex-col shrink-0 no-print relative z-20 ${
           sidebarStyle === 'floating'
             ? collapsed
@@ -671,7 +671,9 @@ export const AppGlassySidebar: React.FC<AppGlassySidebarProps> = ({
           lang={lang}
           ariaLabel="القائمة الجانبية"
         >
-          {renderSidebarBody(true)}
+          <div className="w-72 max-w-[85vw] h-full glass-sidebar p-4">
+            {renderSidebarBody(true)}
+          </div>
         </MotionDrawer>
 
         {/* Android-Style Bottom Navigation Bar (<= 15% mobile height) */}

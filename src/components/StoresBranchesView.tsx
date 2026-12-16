@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Building2, MapPin, Plus, Warehouse as WarehouseIcon } from 'lucide-react';
 import { makeId, saveOrgDoc } from '../services/firestoreService';
 import type { Branch, Organization, Store, Warehouse } from '../types/manager';
 import { CURRENCY_CATALOG } from '../utils/i18n';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface StoresBranchesViewProps {
   org: Organization;
@@ -27,6 +35,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
   const [tab, setTab] = useState<'stores' | 'branches' | 'warehouses'>('stores');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const reduced = Boolean(useReducedMotion());
 
   // Store form
   const [storeName, setStoreName] = useState('');
@@ -169,14 +178,14 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
             </p>
           </div>
         </div>
-        <button
+        <MotionButton
           type="button"
           onClick={onOpenNewOrgWizard}
-          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition flex items-center gap-2"
+          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-opacity flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           تأسيس منشأة إضافية
-        </button>
+        </MotionButton>
       </div>
 
       {/* Tabs */}
@@ -189,33 +198,43 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
           ] as const
         ).map((t) => {
           const Icon = t.icon;
+          const active = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
-                tab === t.id
-                  ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white shadow-sm'
+              className={`relative px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors ${
+                active
+                  ? 'text-white'
                   : 'text-slate-700 dark:text-[#B8D6CD] hover:text-slate-950 dark:hover:text-white'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {t.label}
+              {active && (
+                <motion.span
+                  layoutId="stores-tab-pill"
+                  transition={reduced ? { duration: 0.01 } : MOTION_SPRING}
+                  className="absolute inset-0 rounded-lg bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] shadow-sm pointer-events-none"
+                />
+              )}
+              <Icon className="w-3.5 h-3.5 relative z-10" />
+              <span className="relative z-10">{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500">
-          {errorMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={errorMsg} tone="error" />
 
+      <motion.div
+        key={tab}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+        animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
+      >
       {tab === 'stores' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleAddStore} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
+        <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <MotionStaggerItem className="lg:col-span-4 h-fit">
+            <form onSubmit={handleAddStore} className="glass-panel rounded-2xl p-5 space-y-3">
             <h2 className="text-base font-bold">إضافة متجر جديد</h2>
             <input
               type="text"
@@ -258,16 +277,17 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
               placeholder="العنوان"
               className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
             />
-            <button
+            <MotionButton
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold hover:opacity-95 shadow-sm transition-opacity"
             >
               {saving ? 'جارٍ الحفظ...' : 'حفظ المتجر'}
-            </button>
-          </form>
+            </MotionButton>
+            </form>
+          </MotionStaggerItem>
 
-          <div className="lg:col-span-8 glass-panel rounded-2xl p-5 overflow-x-auto">
+          <MotionStaggerItem className="lg:col-span-8 glass-panel rounded-2xl p-5 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-[#B8D6CD]">
@@ -300,8 +320,8 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
       )}
 
       {tab === 'branches' && (
@@ -463,6 +483,7 @@ export const StoresBranchesView: React.FC<StoresBranchesViewProps> = ({
           </div>
         </div>
       )}
+      </motion.div>
     </div>
   );
 };

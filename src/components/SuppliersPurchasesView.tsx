@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PackageCheck, Plus, RotateCcw, ShoppingBag, Truck, Wallet } from 'lucide-react';
+import { Link2, PackageCheck, Plus, RotateCcw, ShoppingBag, Truck, Wallet } from 'lucide-react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId, saveOrgDoc } from '../services/firestoreService';
 import type {
   AppLang,
@@ -23,7 +23,14 @@ import { arabicMatch, formatMoney } from '../utils/i18n';
 import { applyStockMovement, buildStockLevelId } from '../utils/inventoryLogic';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import { MOTION_EASE } from '../utils/motionPresets';
-import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
+import { sanitizeExternalReceiptUrl } from '../utils/urlValidation';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionModal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface SuppliersPurchasesViewProps {
   mode: 'suppliers' | 'purchases';
@@ -84,6 +91,9 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
   const [paySupplier, setPaySupplier] = useState<Supplier | null>(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payAccountId, setPayAccountId] = useState(accounts[0]?.id || '');
+  const [payProviderName, setPayProviderName] = useState('');
+  const [payTransferRef, setPayTransferRef] = useState('');
+  const [payReceiptUrl, setPayReceiptUrl] = useState('');
 
   // Purchase Order Form
   const [purSupplierId, setPurSupplierId] = useState(suppliers[0]?.id || '');
@@ -91,6 +101,8 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
   const [purCurrency, setPurCurrency] = useState(org.baseCurrency);
   const [purPaid, setPurPaid] = useState(0);
   const [purAccountId, setPurAccountId] = useState(accounts[0]?.id || '');
+  const [purTransferRef, setPurTransferRef] = useState('');
+  const [purReceiptUrl, setPurReceiptUrl] = useState('');
   const [purItems, setPurItems] = useState<PurchaseItem[]>([]);
   const [lineProdId, setLineProdId] = useState(products[0]?.id || '');
   const [lineQty, setLineQty] = useState(10);
@@ -165,9 +177,21 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
   const handlePaySupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paySupplier || payAmount <= 0) return;
+    setErrorMsg('');
+    const acc = accounts.find((a) => a.id === (payAccountId || accounts[0]?.id));
+    const isBankTransfer = acc?.type === 'bank';
+    let safeReceiptUrl: string | undefined;
+    if (payReceiptUrl.trim()) {
+      const validated = sanitizeExternalReceiptUrl(payReceiptUrl);
+      if (!validated) {
+        setErrorMsg('رابط الوصل غير صالح. يجب أن يبدأ بـ https:// أو http://.');
+        return;
+      }
+      safeReceiptUrl = validated;
+    }
+
     setSaving(true);
     try {
-      const acc = accounts.find((a) => a.id === (payAccountId || accounts[0]?.id));
       const payId = makeId('pay');
       const paymentRec: PaymentRecord = {
         id: payId,
@@ -179,7 +203,7 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
         storeId: selectedStoreId || stores[0]?.id || '',
         branchId: selectedBranchId || branches[0]?.id || '',
         accountId: acc?.id || 'acc_cash_main',
-        methodType: acc?.type === 'bank' ? 'bank_transfer' : 'cash',
+        methodType: isBankTransfer ? 'bank_transfer' : 'cash',
         methodName: acc?.name || 'نقداً',
         currency: org.baseCurrency,
         exchangeRate: 1,
@@ -190,6 +214,10 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
         employeeName: actorName,
         notes: `سداد مستحقات مورد: ${paySupplier.name}`,
         paidAt: new Date().toISOString(),
+        ...(safeReceiptUrl ? { receiptUrl: safeReceiptUrl } : {}),
+        ...(payTransferRef.trim() ? { transferReference: payTransferRef.trim() } : {}),
+        ...(payProviderName.trim() ? { providerName: payProviderName.trim() } : {}),
+        ...(isBankTransfer || safeReceiptUrl ? { transferStatus: 'confirmed', accountCredited: true } : {}),
       };
       const ops: Array<{ subcollection: string; id: string; data: Record<string, unknown>; isNew: boolean }> = [
         { subcollection: 'payments', id: paymentRec.id, data: paymentRec as unknown as Record<string, unknown>, isNew: true },
@@ -217,6 +245,9 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
       await commitAtomicBatchWrites(org.id, ops);
       setPaySupplier(null);
       setPayAmount(0);
+      setPayProviderName('');
+      setPayTransferRef('');
+      setPayReceiptUrl('');
       setStatusMsg(`تم تسجيل دفعة للمورد (${paySupplier.name}) بنجاح.`);
       await onReload();
     } finally {
@@ -261,6 +292,16 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
     const purId = makeId('pur');
     const invoiceNumber = `PUR-${Date.now().toString().slice(-6)}`;
 
+    let safePurReceiptUrl: string | undefined;
+    if (purReceiptUrl.trim()) {
+      const validated = sanitizeExternalReceiptUrl(purReceiptUrl);
+      if (!validated) {
+        setErrorMsg('رابط الوصل غير صالح. يجب أن يبدأ بـ https:// أو http://.');
+        return;
+      }
+      safePurReceiptUrl = validated;
+    }
+
     setSaving(true);
     try {
       const purchaseDoc: Purchase = {
@@ -301,6 +342,7 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
 
       if (paidBase > 0) {
         const acc = accounts.find((a) => a.id === (purAccountId || accounts[0]?.id));
+        const isBankTransfer = acc?.type === 'bank';
         const payRec: PaymentRecord = {
           id: makeId('pay'),
           orgId: org.id,
@@ -312,7 +354,7 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
           storeId: wh.storeId,
           branchId: wh.branchId,
           accountId: acc?.id || 'acc_cash_main',
-          methodType: acc?.type === 'bank' ? 'bank_transfer' : 'cash',
+          methodType: isBankTransfer ? 'bank_transfer' : 'cash',
           methodName: acc?.name || 'نقداً',
           currency: purCurrency,
           exchangeRate: rate,
@@ -323,6 +365,9 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
           employeeName: actorName,
           notes: `دفعة فاتورة شراء ${invoiceNumber}`,
           paidAt: new Date().toISOString(),
+          ...(safePurReceiptUrl ? { receiptUrl: safePurReceiptUrl } : {}),
+          ...(purTransferRef.trim() ? { transferReference: purTransferRef.trim() } : {}),
+          ...(isBankTransfer || safePurReceiptUrl ? { transferStatus: 'confirmed', accountCredited: true } : {}),
         };
         ops.push({ subcollection: 'payments', id: payRec.id, data: payRec as unknown as Record<string, unknown>, isNew: true });
         if (acc) {
@@ -338,6 +383,8 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
       await commitAtomicBatchWrites(org.id, ops);
       setPurItems([]);
       setPurPaid(0);
+      setPurTransferRef('');
+      setPurReceiptUrl('');
       setStatusMsg(`تم إنشاء فاتورة الشراء ${invoiceNumber}. يمكنك الآن استلام البضاعة للمستودع.`);
       await onReload();
     } finally {
@@ -525,22 +572,24 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
       {mode === 'suppliers' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {canManageSuppliers && (
-            <form onSubmit={handleSaveSupplier} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
-              <h2 className="text-base font-bold">إضافة مورد جديد</h2>
-              <input type="text" value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="اسم المورد / الشركة *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-              <input type="text" value={supContact} onChange={(e) => setSupContact(e.target.value)} placeholder="الشخص المسؤول" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-              <input type="text" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-              <input type="text" value={supAddress} onChange={(e) => setSupAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-              <input type="text" value={supNotes} onChange={(e) => setSupNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-              <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
-                حفظ المورد
-              </MotionButton>
-            </form>
+            <MotionStaggerItem className="lg:col-span-4 h-fit">
+              <form onSubmit={handleSaveSupplier} className="glass-panel rounded-2xl p-5 space-y-3">
+                <h2 className="text-base font-bold">إضافة مورد جديد</h2>
+                <input type="text" value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="اسم المورد / الشركة *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+                <input type="text" value={supContact} onChange={(e) => setSupContact(e.target.value)} placeholder="الشخص المسؤول" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+                <input type="text" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+                <input type="text" value={supAddress} onChange={(e) => setSupAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+                <input type="text" value={supNotes} onChange={(e) => setSupNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+                <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity">
+                  حفظ المورد
+                </MotionButton>
+              </form>
+            </MotionStaggerItem>
           )}
 
-          <div className={`${canManageSuppliers ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
+          <MotionStaggerItem className={`${canManageSuppliers ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
             {filteredSuppliers.length === 0 ? (
               <p className="text-sm text-slate-500 py-8 text-center">لا يوجد موردون مضافون بعد.</p>
             ) : (
@@ -581,12 +630,13 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
                 </tbody>
               </table>
             )}
-          </div>
-        </div>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {canManagePurchases && (
-            <form onSubmit={handleCreatePurchase} className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-3 h-fit">
+            <MotionStaggerItem className="lg:col-span-5 h-fit">
+              <form onSubmit={handleCreatePurchase} className="glass-panel rounded-2xl p-5 space-y-3">
               <h2 className="text-base font-bold">إنشاء أمر / فاتورة شراء جديدة</h2>
               <div className="grid grid-cols-2 gap-2">
                 <select value={purSupplierId || suppliers[0]?.id || ''} onChange={(e) => setPurSupplierId(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-xs">
@@ -637,13 +687,34 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
                 </select>
               </div>
 
-              <MotionButton type="submit" disabled={saving || purItems.length === 0} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition disabled:opacity-50">
+              {purPaid > 0 && accounts.find((a) => a.id === (purAccountId || accounts[0]?.id))?.type === 'bank' && (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <input
+                    type="text"
+                    value={purTransferRef}
+                    onChange={(e) => setPurTransferRef(e.target.value)}
+                    placeholder="مرجع الحوالة"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 px-2.5 py-1.5 font-mono-tabular"
+                  />
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={purReceiptUrl}
+                    onChange={(e) => setPurReceiptUrl(e.target.value)}
+                    placeholder="https://... رابط الوصل"
+                    className="rounded-xl border border-slate-300 dark:border-white/15 px-2.5 py-1.5 text-left"
+                  />
+                </div>
+              )}
+
+              <MotionButton type="submit" disabled={saving || purItems.length === 0} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity disabled:opacity-50">
                 اعتماد فاتورة الشراء
               </MotionButton>
-            </form>
+              </form>
+            </MotionStaggerItem>
           )}
 
-          <div className={`${canManagePurchases ? 'lg:col-span-7' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
+          <MotionStaggerItem className={`${canManagePurchases ? 'lg:col-span-7' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
             {filteredPurchases.length === 0 ? (
               <p className="text-sm text-slate-500 py-8 text-center">لا توجد فواتير شراء مسجلة بعد.</p>
             ) : (
@@ -695,8 +766,8 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
                 </tbody>
               </table>
             )}
-          </div>
-        </div>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
       )}
 
       {/* Supplier Payment Modal */}
@@ -706,12 +777,42 @@ export const SuppliersPurchasesView: React.FC<SuppliersPurchasesViewProps> = ({
         ariaLabel="سداد دفعة للمورد"
       >
         {paySupplier && (
-          <form onSubmit={handlePaySupplier} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
+          <form onSubmit={handlePaySupplier} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-3">
             <h3 className="text-base font-bold">سداد دفعة للمورد: {paySupplier.name}</h3>
             <input type="number" step="0.01" value={payAmount} onChange={(e) => setPayAmount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm tabular-nums" />
             <select value={payAccountId || accounts[0]?.id || ''} onChange={(e) => setPayAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.balance, a.currency, lang)})</option>)}
             </select>
+            {accounts.find((a) => a.id === (payAccountId || accounts[0]?.id))?.type === 'bank' && (
+              <div className="space-y-2 p-3 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-[#0F6B5B] dark:text-[#7FE0C7]">
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>مرجع الحوالة ورابط الوصل (اختياري)</span>
+                </div>
+                <input
+                  type="text"
+                  value={payProviderName}
+                  onChange={(e) => setPayProviderName(e.target.value)}
+                  placeholder="البنك أو المحفظة"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5"
+                />
+                <input
+                  type="text"
+                  value={payTransferRef}
+                  onChange={(e) => setPayTransferRef(e.target.value)}
+                  placeholder="رقم مرجع الحوالة"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5 font-mono-tabular"
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={payReceiptUrl}
+                  onChange={(e) => setPayReceiptUrl(e.target.value)}
+                  placeholder="https://... رابط الوصل"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5 text-left"
+                />
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPaySupplier(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
               <MotionButton type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">تأكيد الدفع</MotionButton>

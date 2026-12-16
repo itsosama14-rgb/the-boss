@@ -8,13 +8,15 @@ import {
   History,
   PackagePlus,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId } from '../services/firestoreService';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
 import {
   AnimatedAlertBanner,
   MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
   StockLevelMeter,
 } from './MotionPrimitives';
 import type {
@@ -413,16 +415,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="glass-panel rounded-xl px-3.5 py-2">
+        <MotionStaggerGrid className="flex items-center gap-3 text-xs">
+          <MotionStaggerItem hoverLift className="glass-panel rounded-xl px-3.5 py-2">
             <span className="text-slate-600 dark:text-[#B8D6CD]">قيمة المخزون بالتكلفة: </span>
             <strong className="tabular-nums">{formatMoney(totalValuation.costVal, org.baseCurrency, lang)}</strong>
-          </div>
-          <div className="glass-panel rounded-xl px-3.5 py-2">
+          </MotionStaggerItem>
+          <MotionStaggerItem hoverLift className="glass-panel rounded-xl px-3.5 py-2">
             <span className="text-slate-600 dark:text-[#B8D6CD]">بسعر البيع: </span>
             <strong className="tabular-nums text-[#0F6B5B] dark:text-[#7FE0C7]">{formatMoney(totalValuation.retailVal, org.baseCurrency, lang)}</strong>
-          </div>
-        </div>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
       </div>
 
       {/* Tabs */}
@@ -469,23 +471,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={tab}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-          animate={
-            reduced
-              ? { opacity: 1, transition: { duration: 0.01 } }
-              : { opacity: 1, y: 0, transition: { duration: 0.24, ease: MOTION_EASE } }
-          }
-          exit={
-            reduced
-              ? { opacity: 0, transition: { duration: 0.01 } }
-              : { opacity: 0, y: -4, transition: { duration: 0.14, ease: MOTION_EASE } }
-          }
-        >
+      <motion.div
+        key={tab}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+        animate={
+          reduced
+            ? { opacity: 1, transition: { duration: 0.01 } }
+            : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }
+        }
+      >
       {tab === 'stock' && (
-        <div className="glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto">
+        <MotionStaggerGrid>
+          <MotionStaggerItem className="glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <select
               value={warehouseFilter}
@@ -549,7 +546,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               )}
             </tbody>
           </table>
-        </div>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
       )}
 
       {tab === 'adjust' && canManage && (
@@ -848,8 +846,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </table>
           </div>
         )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </div>
   );
 };

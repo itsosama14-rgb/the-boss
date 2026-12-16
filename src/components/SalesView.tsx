@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Printer, Receipt, RotateCcw, Search, Wallet } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ExternalLink, Printer, Receipt, RotateCcw, Search, Wallet } from 'lucide-react';
 import { commitAtomicBatchWrites, logAuditEvent, makeId } from '../services/firestoreService';
 import type {
   AppLang,
@@ -15,8 +15,15 @@ import { arabicMatch, formatMoney } from '../utils/i18n';
 import { buildSaleReturnBundle } from '../utils/posLogic';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import { sanitizeExternalReceiptUrl } from '../utils/urlValidation';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
-import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionModal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface SalesViewProps {
   org: Organization;
@@ -59,6 +66,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const reduced = Boolean(useReducedMotion());
 
   const filteredSales = useMemo(() => {
     return [...sales]
@@ -235,28 +243,25 @@ export const SalesView: React.FC<SalesViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <AnimatePresence mode="wait" initial={false}>
       {tab === 'invoices' && (
         <motion.div
           key="invoices"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: MOTION_EASE }}
-          className="space-y-4"
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
         >
-          <div className="relative max-w-md">
-            <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="بحث برقم الفاتورة أو اسم العميل أو الكاشير..."
-              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-sm"
-            />
-          </div>
+          <MotionStaggerGrid className="space-y-4">
+            <MotionStaggerItem className="relative max-w-md">
+              <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث برقم الفاتورة أو اسم العميل أو الكاشير..."
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 pr-9 pl-3 py-2 text-sm"
+              />
+            </MotionStaggerItem>
 
-          <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+            <MotionStaggerItem className="glass-panel rounded-2xl p-5 overflow-x-auto">
             {filteredSales.length === 0 ? (
               <p className="text-sm text-slate-500 py-8 text-center">لا توجد فواتير مبيعات مسجلة بعد.</p>
             ) : (
@@ -280,17 +285,38 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       <td className="py-3 text-xs">{s.customerName || 'عميل نقدي'}</td>
                       <td className="py-3 text-xs">{s.employeeName}</td>
                       <td className="py-3 tabular-nums font-bold">{formatMoney(s.totalAmount, s.currency, lang)}</td>
-                      <td className="py-3 text-xs">
-                        {s.status === 'returned'
-                          ? 'مرتجع كامل'
-                          : s.status === 'partial_return'
-                            ? 'مرتجع جزئي'
-                            : s.syncStatus === 'pending_sync'
-                              ? 'بانتظار المزامنة'
-                              : 'مكتملة'}
+                      <td className="py-3 text-xs space-y-0.5">
+                        <div>
+                          {s.status === 'returned'
+                            ? 'مرتجع كامل'
+                            : s.status === 'partial_return'
+                              ? 'مرتجع جزئي'
+                              : s.syncStatus === 'pending_sync'
+                                ? 'بانتظار المزامنة'
+                                : 'مكتملة'}
+                        </div>
+                        {s.payments.some((p) => p.pendingVerification) && (
+                          <div className="text-[10px] font-semibold text-amber-500">حوالة بانتظار التأكيد</div>
+                        )}
                       </td>
                       <td className="py-3 text-left">
                         <div className="flex items-center justify-end gap-2">
+                          {s.payments
+                            .map((p) => sanitizeExternalReceiptUrl(p.receiptUrl))
+                            .filter((u): u is string => Boolean(u))
+                            .slice(0, 1)
+                            .map((url) => (
+                              <a
+                                key={url}
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-1 rounded-lg bg-[#1CA88A]/15 text-[#0F6B5B] dark:text-[#7FE0C7] text-xs font-medium inline-flex items-center gap-1"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                الوصل
+                              </a>
+                            ))}
                           <button
                             type="button"
                             onClick={() => setPreviewSale(s)}
@@ -316,17 +342,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 </tbody>
               </table>
             )}
-          </div>
+            </MotionStaggerItem>
+          </MotionStaggerGrid>
         </motion.div>
       )}
 
       {tab === 'returns' && (
         <motion.div
           key="returns"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
           className="glass-panel rounded-2xl p-5 overflow-x-auto"
         >
           {returns.length === 0 ? (
@@ -363,10 +388,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
       {tab === 'sessions' && (
         <motion.div
           key="sessions"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
           className="glass-panel rounded-2xl p-5 overflow-x-auto"
         >
           {cashSessions.length === 0 ? (
@@ -411,7 +434,6 @@ export const SalesView: React.FC<SalesViewProps> = ({
           )}
         </motion.div>
       )}
-      </AnimatePresence>
 
       {/* Return Modal */}
       <MotionModal

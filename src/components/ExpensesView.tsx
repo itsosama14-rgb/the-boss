@@ -15,7 +15,12 @@ import type {
 import { applyAccountExpense, convertCurrencyPreservingHistory } from '../utils/accountingLogic';
 import { arabicMatch, EXPENSE_CATEGORIES, formatMoney } from '../utils/i18n';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
-import { AnimatedAlertBanner, MotionButton } from './MotionPrimitives';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface ExpensesViewProps {
   org: Organization;
@@ -171,31 +176,33 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {canManage && (
-          <form onSubmit={handleSaveExpense} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
-            <h2 className="text-base font-bold">تسجيل مصروف جديد</h2>
-            <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategoryKey)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
-              {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.ar}</option>)}
-            </select>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="وصف / بيان المصروف *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <div className="grid grid-cols-2 gap-2">
-              <input type="number" step="0.01" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} placeholder="المبلغ" className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
-              <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-sm">
-                {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+          <MotionStaggerItem className="lg:col-span-4 h-fit">
+            <form onSubmit={handleSaveExpense} className="glass-panel rounded-2xl p-5 space-y-3">
+              <h2 className="text-base font-bold">تسجيل مصروف جديد</h2>
+              <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategoryKey)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
+                {EXPENSE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.ar}</option>)}
               </select>
-            </div>
-            <select value={accountId || accounts[0]?.id || ''} onChange={(e) => setAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.balance, a.currency, lang)})</option>)}
-            </select>
-            <input type="text" value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} placeholder="رقم الإيصال / ملاحظة مرفق" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
-              تسجيل المصروف
-            </MotionButton>
-          </form>
+              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="وصف / بيان المصروف *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <div className="grid grid-cols-2 gap-2">
+                <input type="number" step="0.01" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} placeholder="المبلغ" className="rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
+                <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-2.5 py-2 text-sm">
+                  {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+                </select>
+              </div>
+              <select value={accountId || accounts[0]?.id || ''} onChange={(e) => setAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.balance, a.currency, lang)})</option>)}
+              </select>
+              <input type="text" value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} placeholder="رقم الإيصال / ملاحظة مرفق" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity">
+                تسجيل المصروف
+              </MotionButton>
+            </form>
+          </MotionStaggerItem>
         )}
 
-        <div className={`${canManage ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto`}>
+        <MotionStaggerItem className={`${canManage ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto`}>
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 absolute top-2.5 right-3 text-slate-400" />
@@ -235,8 +242,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </tbody>
             </table>
           )}
-        </div>
-      </div>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
     </div>
   );
 };

@@ -52,7 +52,10 @@ export function computeFinancialSummary(params: {
   const validExpenses = params.expenses.filter((e) => inRange(e.spentAt));
   const validPurchases = params.purchases.filter((p) => p.status !== 'returned' && inRange(p.purchasedAt));
   const incomingPayments = params.payments.filter(
-    (p) => (p.direction === 'sale_payment' || p.direction === 'customer_receipt') && inRange(p.paidAt),
+    (p) =>
+      (p.direction === 'sale_payment' || p.direction === 'customer_receipt') &&
+      p.transferStatus !== 'rejected' &&
+      inRange(p.paidAt),
   );
 
   const totalSales = roundMoney(validSales.reduce((sum, s) => sum + s.totalBase, 0));
@@ -228,4 +231,52 @@ export function applyAccountExpense(params: {
     };
   }
   return { updatedAccount, updatedSession };
+}
+
+/**
+ * Confirms or rejects a bank/wallet transfer payment and updates the linked FinancialAccount
+ * safely without double-crediting or double-debiting balances.
+ */
+export function verifyTransferPaymentRecord(params: {
+  payment: PaymentRecord;
+  decision: 'confirmed' | 'rejected';
+  account?: FinancialAccount;
+  actorName: string;
+  verifiedAt?: string;
+}): {
+  updatedPayment: PaymentRecord;
+  updatedAccount?: FinancialAccount;
+} {
+  const nowIso = params.verifiedAt ?? new Date().toISOString();
+  const isIncoming =
+    params.payment.direction === 'sale_payment' || params.payment.direction === 'customer_receipt';
+  const sign = isIncoming ? 1 : -1;
+
+  let updatedAccount = params.account;
+  let nextCredited = Boolean(params.payment.accountCredited);
+
+  if (params.decision === 'confirmed' && !nextCredited && params.account) {
+    updatedAccount = {
+      ...params.account,
+      balance: roundMoney(params.account.balance + sign * params.payment.amountBase),
+    };
+    nextCredited = true;
+  } else if (params.decision === 'rejected' && nextCredited && params.account) {
+    updatedAccount = {
+      ...params.account,
+      balance: roundMoney(params.account.balance - sign * params.payment.amountBase),
+    };
+    nextCredited = false;
+  }
+
+  return {
+    updatedPayment: {
+      ...params.payment,
+      transferStatus: params.decision,
+      accountCredited: nextCredited,
+      verifiedAt: nowIso,
+      verifiedBy: params.actorName,
+    },
+    updatedAccount,
+  };
 }

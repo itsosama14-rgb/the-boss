@@ -1,9 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Bell, Eye, KeyRound, Moon, RefreshCw, Search, Sun, WifiOff } from 'lucide-react';
-import { motion, MotionConfig } from 'motion/react';
-import { auth, logOut, testConnection } from './lib/firebase';
-import { SECTION_ICON_COLORS, UTILITY_ICON_COLORS } from './utils/iconColors';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import {
+  getCurrentSupabaseUser,
+  getStoredEmployeeSession,
+  isAuthChallengeInProgress,
+  logOut,
+  setStoredEmployeeSession,
+  supabase,
+  testSupabaseConnection,
+} from './lib/supabase';
 import {
   commitAtomicBatchWrites,
   DEFAULT_DESIGN_CONFIG,
@@ -11,7 +16,7 @@ import {
   fetchOrganizationBundle,
   listUserOrganizations,
   updateUserPreferences,
-} from './services/firestoreService';
+} from './services/supabaseService';
 import {
   getOfflineSyncQueue,
   getOrCreateLocalDeviceId,
@@ -48,6 +53,7 @@ import type {
   ReturnRecord,
   RoleDefinition,
   Sale,
+  ScopedEmployeeSession,
   StockCount,
   StockLevel,
   StockMovement,
@@ -59,10 +65,16 @@ import type {
   UserProfile,
   Warehouse,
 } from './types/manager';
+
+interface AppUserIdentity {
+  uid: string;
+  email: string;
+  displayName?: string;
+}
 import { detectOfflineSaleConflict, markSyncItemRetry } from './utils/offlineSyncLogic';
-import { getNavigationDirection } from './utils/motionPresets';
 import { type AtomicCheckoutResult } from './utils/posLogic';
 import { canAccessSection, hasPermission } from './utils/rbac';
+import { requestAppStartupPermissions } from './utils/appPermissions';
 import { PageTransition, WorkspaceSkeleton } from './components/MotionPrimitives';
 
 import { AccountingView } from './components/AccountingView';
@@ -123,7 +135,8 @@ interface OrgBundleState {
 export default function App() {
   const isOnline = useOnlineStatus();
   const [authReady, setAuthReady] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<AppUserIdentity | null>(null);
+  const [employeeSession, setEmployeeSession] = useState<ScopedEmployeeSession | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [orgLinks, setOrgLinks] = useState<OrgLink[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string>('');
@@ -134,15 +147,27 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [lang, setLang] = useState<AppLang>('ar');
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
-  const [navDirection, setNavDirection] = useState<1 | -1>(1);
+  const [prevSection, setPrevSection] = useState<NavSectionId>('dashboard');
+  const visitedSectionsRef = useRef<Set<NavSectionId>>(new Set());
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [activeCashier, setActiveCashier] = useState<EmployeeProfile | null>(null);
 
+  const effectiveActorUid = currentUser?.uid || employeeSession?.employee.id || '';
+  const effectiveActorEmail = currentUser?.email || employeeSession?.employee.email || '';
+
+  // Reset per-workspace section pop-in tracking when switching organization or user
+  useEffect(() => {
+    visitedSectionsRef.current.clear();
+  }, [activeOrgId, effectiveActorUid]);
+
   const handleNavigateSection = useCallback(
     (nextSection: NavSectionId) => {
-      setNavDirection(getNavigationDirection(activeSection, nextSection));
-      setActiveSection(nextSection);
+      if (nextSection !== activeSection) {
+        visitedSectionsRef.current.add(activeSection);
+        setPrevSection(activeSection);
+        setActiveSection(nextSection);
+      }
     },
     [activeSection],
   );
@@ -154,6 +179,7 @@ export default function App() {
   const [livePreviewDesignOverride, setLivePreviewDesignOverride] = useState<DesignConfig | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState('');
+  const [pendingPosCameraOpen, setPendingPosCameraOpen] = useState(false);
 
   // Sync HTML dir/lang & dark mode class
   useEffect(() => {
@@ -191,25 +217,115 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Init Device ID & Test Firestore Connection
+  // Init Device ID, Permissions & Test Supabase Connection
   useEffect(() => {
     void getOrCreateLocalDeviceId().then(setDeviceId);
-    void testConnection();
+    void testSupabaseConnection();
+    void requestAppStartupPermissions();
   }, []);
 
-  // Auth listener
+  // Support Android Widget / Launcher Shortcut / PWA Shortcut launching directly into POS Camera
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
+    const inspectLaunchUrl = () => {
+      if (typeof window === 'undefined') return;
+      const params = new URLSearchParams(window.location.search);
+      const sec = params.get('section');
+      const scanner = params.get('scanner');
+      const hash = window.location.hash.toLowerCase();
+
+      if (sec === 'pos' || hash === '#pos' || hash === '#pos-camera') {
+        setActiveSection('pos');
+        if (scanner === 'camera' || hash === '#pos-camera') {
+          setPendingPosCameraOpen(true);
+        }
+        try {
+          const cleanUrl = `${window.location.pathname}${window.location.hash === '#pos-camera' ? '' : window.location.hash}`;
+          window.history.replaceState({}, '', cleanUrl);
+        } catch {
+          // Ignore history replacement failures
+        }
+      }
+    };
+
+    const onOpenPosCamera = () => {
+      setActiveSection('pos');
+      setPendingPosCameraOpen(true);
+    };
+
+    inspectLaunchUrl();
+    window.addEventListener('manager:open-pos-camera', onOpenPosCamera);
+    window.addEventListener('hashchange', inspectLaunchUrl);
+    return () => {
+      window.removeEventListener('manager:open-pos-camera', onOpenPosCamera);
+      window.removeEventListener('hashchange', inspectLaunchUrl);
+    };
+  }, []);
+
+  // Auth listener (Owner via Supabase Auth OR Scoped Employee Session)
+  useEffect(() => {
+    let mounted = true;
+    const initAuth = async () => {
+      const storedEmp = getStoredEmployeeSession();
+      if (storedEmp) {
+        if (!mounted) return;
+        setEmployeeSession(storedEmp);
+        setCurrentUser(null);
+        setActiveOrgId(storedEmp.orgId);
+        setAuthReady(true);
+        return;
+      }
+
+      const user = await getCurrentSupabaseUser();
+      if (!mounted) return;
+      if (user) {
+        setCurrentUser({
+          uid: user.id,
+          email: user.email || '',
+          displayName:
+            (user.user_metadata?.display_name as string | undefined) ||
+            (user.user_metadata?.full_name as string | undefined) ||
+            (user.user_metadata?.name as string | undefined) ||
+            user.email?.split('@')[0] ||
+            'المدير',
+        });
+      } else {
+        setCurrentUser(null);
+      }
       setAuthReady(true);
-      if (!user) {
+    };
+
+    void initAuth();
+
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      if (getStoredEmployeeSession()) return;
+      if (isAuthChallengeInProgress()) return;
+      const u = session?.user;
+      if (u) {
+        setCurrentUser({
+          uid: u.id,
+          email: u.email || '',
+          displayName:
+            (u.user_metadata?.display_name as string | undefined) ||
+            (u.user_metadata?.full_name as string | undefined) ||
+            (u.user_metadata?.name as string | undefined) ||
+            u.email?.split('@')[0] ||
+            'المدير',
+        });
+      } else {
+        setCurrentUser(null);
         setUserProfile(null);
         setOrgLinks([]);
         setActiveOrgId('');
         setBundle(null);
+        setActiveCashier(null);
       }
     });
-    return () => unsub();
+
+    return () => {
+      mounted = false;
+      subscription?.data.subscription.unsubscribe();
+    };
   }, []);
 
   const loadOrganization = useCallback(
@@ -233,11 +349,16 @@ export default function App() {
           }
         }
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'تعذر تحميل بيانات المنشأة.';
+        if (errMsg.includes('انتهت صلاحية الجلسة') || errMsg.includes('غير صالحة')) {
+          setStoredEmployeeSession(null);
+          setEmployeeSession(null);
+        }
         const cached = await loadOrgCacheSnapshot<OrgBundleState>(orgId);
         if (cached) {
           setBundle(cached.snapshot);
         } else {
-          setWorkspaceError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المنشأة.');
+          setWorkspaceError(errMsg);
         }
       } finally {
         setLoadingWorkspace(false);
@@ -247,7 +368,37 @@ export default function App() {
   );
 
   const bootstrapUser = useCallback(async () => {
-    if (!currentUser || !currentUser.emailVerified) return;
+    if (employeeSession) {
+      setLoadingWorkspace(true);
+      setWorkspaceError('');
+      try {
+        setUserProfile({
+          uid: employeeSession.employee.id,
+          email: employeeSession.employee.email,
+          displayName: employeeSession.employee.name,
+          preferredTheme: theme,
+          preferredLang: lang,
+          defaultOrgId: employeeSession.orgId,
+          mfaEnabled: true,
+        });
+        setOrgLinks([
+          {
+            orgId: employeeSession.orgId,
+            orgName: employeeSession.orgName || 'المتجر',
+            roleKey: employeeSession.employee.roleKey,
+          },
+        ]);
+        setActiveOrgId(employeeSession.orgId);
+        await loadOrganization(employeeSession.orgId, employeeSession.employee.id);
+      } catch (err) {
+        setWorkspaceError(err instanceof Error ? err.message : 'تعذر تحميل مساحة عمل الموظف.');
+      } finally {
+        setLoadingWorkspace(false);
+      }
+      return;
+    }
+
+    if (!currentUser) return;
     setLoadingWorkspace(true);
     setWorkspaceError('');
     try {
@@ -264,9 +415,9 @@ export default function App() {
       setOrgLinks(links);
       if (links.length > 0) {
         const chosenId =
-          (profile.defaultOrgId && links.some((l) => l.orgId === profile.defaultOrgId)
+          profile.defaultOrgId && links.some((l) => l.orgId === profile.defaultOrgId)
             ? profile.defaultOrgId
-            : links[0].orgId);
+            : links[0].orgId;
         setActiveOrgId(chosenId);
         await loadOrganization(chosenId, currentUser.uid);
       }
@@ -275,22 +426,46 @@ export default function App() {
     } finally {
       setLoadingWorkspace(false);
     }
-  }, [currentUser, loadOrganization]);
+  }, [currentUser, employeeSession, lang, loadOrganization, theme]);
 
   useEffect(() => {
-    if (authReady && currentUser && currentUser.emailVerified) {
+    if (authReady && (currentUser || employeeSession)) {
       void bootstrapUser();
     }
-  }, [authReady, currentUser, bootstrapUser]);
+  }, [authReady, currentUser, employeeSession, bootstrapUser]);
 
   const reloadCurrentOrg = useCallback(async () => {
-    if (!activeOrgId || !currentUser) return;
-    await loadOrganization(activeOrgId, currentUser.uid);
-  }, [activeOrgId, currentUser, loadOrganization]);
+    if (!activeOrgId || !effectiveActorUid) return;
+    await loadOrganization(activeOrgId, effectiveActorUid);
+  }, [activeOrgId, effectiveActorUid, loadOrganization]);
+
+  // Realtime notification updates for Owner (e.g., incoming Employee 6-digit login code)
+  useEffect(() => {
+    if (!supabase || !activeOrgId || !isOnline || !currentUser || employeeSession) return;
+    const channel = supabase
+      .channel(`org_notifications_${activeOrgId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'organizations',
+          filter: `id=eq.${activeOrgId}`,
+        },
+        () => {
+          void reloadCurrentOrg();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [activeOrgId, currentUser, employeeSession, isOnline, reloadCurrentOrg]);
 
   const handleChangeTheme = async (next: ThemeMode) => {
     setTheme(next);
-    if (currentUser && currentUser.emailVerified) {
+    if (currentUser && !employeeSession) {
       try {
         await updateUserPreferences(currentUser.uid, { preferredTheme: next });
       } catch {
@@ -301,7 +476,7 @@ export default function App() {
 
   const handleChangeLang = async (next: AppLang) => {
     setLang(next);
-    if (currentUser && currentUser.emailVerified) {
+    if (currentUser && !employeeSession) {
       try {
         await updateUserPreferences(currentUser.uid, { preferredLang: next });
       } catch {
@@ -310,9 +485,20 @@ export default function App() {
     }
   };
 
+  const handleLogoutAll = useCallback(async () => {
+    await logOut();
+    setEmployeeSession(null);
+    setCurrentUser(null);
+    setUserProfile(null);
+    setOrgLinks([]);
+    setActiveOrgId('');
+    setBundle(null);
+    setActiveCashier(null);
+  }, []);
+
   const handleSyncQueue = useCallback(
     async (forceConflictItem?: SyncQueueItem) => {
-      if (!activeOrgId || !currentUser || !isOnline || !bundle) return;
+      if (!activeOrgId || !effectiveActorUid || !isOnline || !bundle) return;
       const queue = forceConflictItem ? [forceConflictItem] : await getOfflineSyncQueue(activeOrgId);
       if (queue.length === 0) return;
 
@@ -393,9 +579,9 @@ export default function App() {
         }
       }
 
-      await loadOrganization(activeOrgId, currentUser.uid);
+      await loadOrganization(activeOrgId, effectiveActorUid);
     },
-    [activeOrgId, currentUser, isOnline, bundle, loadOrganization],
+    [activeOrgId, effectiveActorUid, isOnline, bundle, loadOrganization],
   );
 
   // Automatic sync when coming back online
@@ -435,33 +621,45 @@ export default function App() {
     );
   }
 
-  // Gate 1: Auth & Email Verification
-  if (!currentUser || !currentUser.emailVerified) {
+  // Gate 1: Splash + Dual Auth (Owner 6-digit Email OTP / Employee Employment Code + Owner Approval Code)
+  if (!currentUser && !employeeSession) {
     return (
       <MotionConfig reducedMotion="user">
         <AuthView
-          currentUser={currentUser}
           theme={theme}
           lang={lang}
+          deviceId={deviceId}
           onChangeTheme={handleChangeTheme}
           onChangeLang={handleChangeLang}
-          onRefreshVerification={async () => {
-            if (auth.currentUser) {
-              await auth.currentUser.reload();
-              setCurrentUser({ ...auth.currentUser } as User);
-              if (auth.currentUser.emailVerified) {
-                await bootstrapUser();
-              }
+          onOwnerAuthenticated={async () => {
+            setStoredEmployeeSession(null);
+            setEmployeeSession(null);
+            const user = await getCurrentSupabaseUser();
+            if (user) {
+              setCurrentUser({
+                uid: user.id,
+                email: user.email || '',
+                displayName:
+                  (user.user_metadata?.display_name as string | undefined) ||
+                  (user.user_metadata?.full_name as string | undefined) ||
+                  (user.user_metadata?.name as string | undefined) ||
+                  user.email?.split('@')[0] ||
+                  'المدير',
+              });
             }
           }}
-          onSignOut={logOut}
+          onEmployeeAuthenticated={async (empSession) => {
+            setCurrentUser(null);
+            setEmployeeSession(empSession);
+            setActiveOrgId(empSession.orgId);
+          }}
         />
       </MotionConfig>
     );
   }
 
-  // Gate 2: Initial 10-Step Setup Wizard if user has no org or requested new org
-  if (showNewOrgWizard || (!loadingWorkspace && orgLinks.length === 0)) {
+  // Gate 2: Initial Setup Wizard (Owner only) if user genuinely has no org and no bootstrap error
+  if (!employeeSession && currentUser && (showNewOrgWizard || (!loadingWorkspace && !workspaceError && orgLinks.length === 0))) {
     return (
       <SetupWizard
         uid={currentUser.uid}
@@ -533,7 +731,7 @@ export default function App() {
         onChangeTheme={handleChangeTheme}
         onChangeLang={handleChangeLang}
         userName={actorName}
-        userEmail={currentUser.email || ''}
+        userEmail={effectiveActorEmail}
         member={effectiveMember}
         orgLinks={orgLinks}
         activeOrg={org}
@@ -542,119 +740,39 @@ export default function App() {
         selectedStoreId={selectedStoreId}
         selectedBranchId={selectedBranchId}
         onSelectOrg={async (nextOrgId) => {
+          if (employeeSession) return;
           setActiveOrgId(nextOrgId);
           setSelectedStoreId('');
           setSelectedBranchId('');
-          await updateUserPreferences(currentUser.uid, { defaultOrgId: nextOrgId });
-          await loadOrganization(nextOrgId, currentUser.uid);
+          if (currentUser) {
+            await updateUserPreferences(currentUser.uid, { defaultOrgId: nextOrgId });
+            await loadOrganization(nextOrgId, currentUser.uid);
+          }
         }}
         onSelectStore={(sid) => {
           setSelectedStoreId(sid);
           setSelectedBranchId('');
         }}
         onSelectBranch={(bid) => setSelectedBranchId(bid)}
-        onOpenNewOrgWizard={() => setShowNewOrgWizard(true)}
+        onOpenNewOrgWizard={() => {
+          if (!employeeSession) setShowNewOrgWizard(true);
+        }}
         onOpenGlobalSearch={() => setShowSearchModal(true)}
         unreadNotificationsCount={unreadNotificationsCount}
         isOnline={isOnline}
-        onLogout={logOut}
+        onLogout={() => void handleLogoutAll()}
         sidebarStyle={designCfg.sidebarStyle}
       />
 
-      <main className="flex-1 min-w-0 overflow-x-clip p-4 md:p-6 pb-24 md:pb-8 space-y-5">
-        {/* Top Workspace Bar: Search + Live Preview Window + Offline Sync Status */}
-        <header className="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 no-print">
-          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.99 }}
-              onClick={() => setShowSearchModal(true)}
-              className="w-full max-w-md flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/75 dark:bg-[#0B1D17]/55 text-xs text-slate-600 dark:text-[#B8D6CD] hover:border-[#1CA88A] transition"
-            >
-              <span className="flex items-center gap-2">
-                <span className={`w-6 h-6 rounded-lg ios-glass-icon ${UTILITY_ICON_COLORS.search.glassTint} ${UTILITY_ICON_COLORS.search.iconText} flex items-center justify-center shrink-0`}>
-                  <Search className="w-3.5 h-3.5 relative z-10" />
-                </span>
-                بحث شامل في المنتجات، الفواتير، العملاء...
-              </span>
-              <span className="font-mono-tabular text-[10px] opacity-70">Ctrl+K</span>
-            </motion.button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!isOnline && (
-              <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-500 text-xs font-semibold flex items-center gap-1.5">
-                <WifiOff className="w-3.5 h-3.5" />
-                وضع عدم الاتصال (حفظ محلي)
-              </span>
-            )}
-            {syncQueue.length > 0 && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => void handleSyncQueue()}
-                className="px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-xs font-semibold flex items-center gap-1.5"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                مزامنة ({syncQueue.length})
-              </motion.button>
-            )}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              aria-label="الإشعارات"
-              title="مركز الإشعارات"
-              onClick={() => handleNavigateSection('notifications')}
-              className={`relative w-8 h-8 rounded-xl ios-glass-icon ${SECTION_ICON_COLORS.notifications.glassTint} ${SECTION_ICON_COLORS.notifications.iconText} flex items-center justify-center hover:scale-105 transition`}
-            >
-              <Bell className="w-4 h-4 relative z-10" />
-              {unreadNotificationsCount > 0 && (
-                <span className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[10px] font-mono-tabular flex items-center justify-center">
-                  {unreadNotificationsCount}
-                </span>
-              )}
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              aria-label="تبديل المظهر"
-              title="تبديل الوضع الليلي والنهاري"
-              onClick={() => void handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
-              className={`w-8 h-8 rounded-xl ios-glass-icon ${
-                theme === 'dark'
-                  ? '!bg-amber-400/16 !border-amber-400/35 text-amber-300'
-                  : '!bg-indigo-500/12 !border-indigo-500/30 text-indigo-700'
-              } flex items-center justify-center hover:scale-105 transition`}
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4 relative z-10" /> : <Moon className="w-4 h-4 relative z-10" />}
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setShowPinModal(true)}
-              className="px-3 py-1.5 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-[#0F6B5B]/25 transition whitespace-nowrap"
-            >
-              <span className={`w-6 h-6 rounded-lg ios-glass-icon ${UTILITY_ICON_COLORS.pin.glassTint} ${UTILITY_ICON_COLORS.pin.iconText} flex items-center justify-center shrink-0`}>
-                <KeyRound className="w-3.5 h-3.5 relative z-10" />
-              </span>
-              {activeCashier ? `الكاشير: ${activeCashier.name}` : 'تبديل الموظف (PIN)'}
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setShowLivePreview(true)}
-              className="px-3 py-1.5 rounded-xl border border-fuchsia-500/35 text-fuchsia-700 dark:text-fuchsia-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-fuchsia-500/10 transition whitespace-nowrap"
-            >
-              <span className="w-6 h-6 rounded-lg ios-glass-icon-active bg-gradient-to-br from-fuchsia-400 via-fuchsia-600 to-purple-800 flex items-center justify-center shrink-0">
-                <Eye className="w-3.5 h-3.5 text-white relative z-10" />
-              </span>
-              المعاينة المباشرة للتصميم
-            </motion.button>
-          </div>
-        </header>
-
-        {/* Active Section with Framer Motion directional reveal (380ms) */}
-        <PageTransition pageKey={currentSec} direction={navDirection} lang={lang} className="w-full">
+      <main className="flex-1 min-w-0 overflow-x-clip p-4 md:p-6 pb-24 md:pb-8">
+        {/* Active Section with instant silky reveal & first-visit pop-in */}
+        <PageTransition
+          pageKey={currentSec}
+          prevPageKey={prevSection}
+          lang={lang}
+          isFirstVisit={!visitedSectionsRef.current.has(currentSec)}
+          className="w-full"
+        >
             {currentSec === 'dashboard' && (
           <DashboardView
             org={org}
@@ -685,19 +803,21 @@ export default function App() {
         {currentSec === 'stores' && (
           <StoresBranchesView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             stores={bundle.stores}
             branches={bundle.branches}
             warehouses={bundle.warehouses}
             onReload={reloadCurrentOrg}
-            onOpenNewOrgWizard={() => setShowNewOrgWizard(true)}
+            onOpenNewOrgWizard={() => {
+              if (!employeeSession) setShowNewOrgWizard(true);
+            }}
           />
         )}
 
         {currentSec === 'products' && (
           <ProductsView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             stores={bundle.stores}
@@ -716,7 +836,7 @@ export default function App() {
         {currentSec === 'inventory' && (
           <InventoryView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             stores={bundle.stores}
@@ -740,7 +860,7 @@ export default function App() {
         {currentSec === 'pos' && (
           <PosView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             activeCashier={activeCashier}
             lang={lang}
@@ -763,6 +883,9 @@ export default function App() {
             selectedBranchId={selectedBranchId}
             allowNegativeStock={hasPermission(effectiveMember, 'pos.negative_stock')}
             canQuickAddProduct={hasPermission(effectiveMember, 'products.manage')}
+            autoOpenCamera={pendingPosCameraOpen}
+            onAutoCameraConsumed={() => setPendingPosCameraOpen(false)}
+            onOpenPinModal={() => setShowPinModal(true)}
             onOfflineSaleRecorded={async (offlineRes) => {
               setBundle((prev) => {
                 if (!prev) return prev;
@@ -794,7 +917,7 @@ export default function App() {
         {currentSec === 'sales' && (
           <SalesView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             sales={bundle.sales}
@@ -813,7 +936,7 @@ export default function App() {
           <SuppliersPurchasesView
             mode={currentSec}
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             stores={bundle.stores}
@@ -836,7 +959,7 @@ export default function App() {
         {currentSec === 'customers' && (
           <CustomersView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             stores={bundle.stores}
@@ -855,7 +978,7 @@ export default function App() {
         {currentSec === 'expenses' && (
           <ExpensesView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             stores={bundle.stores}
@@ -874,7 +997,8 @@ export default function App() {
         {currentSec === 'accounting' && (
           <AccountingView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
+            actorName={actorName}
             lang={lang}
             sales={bundle.sales}
             returns={bundle.returns}
@@ -894,7 +1018,7 @@ export default function App() {
         {currentSec === 'employees' && (
           <EmployeesRolesView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             employees={bundle.employees}
             roles={bundle.roles}
@@ -910,7 +1034,7 @@ export default function App() {
         {currentSec === 'devices' && (
           <DevicesSyncView
             org={org}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             actorName={actorName}
             lang={lang}
             currentDeviceId={deviceId}
@@ -968,7 +1092,7 @@ export default function App() {
           <SettingsView
             org={org}
             userProfile={userProfile}
-            uid={currentUser.uid}
+            uid={effectiveActorUid}
             lang={lang}
             theme={theme}
             paymentMethods={bundle.paymentMethods}
@@ -1021,7 +1145,7 @@ export default function App() {
         isOpen={showPinModal}
         onClose={() => setShowPinModal(false)}
         orgId={org.id}
-        actorUid={currentUser.uid}
+        actorUid={effectiveActorUid}
         actorName={actorName}
         employees={bundle.employees}
         activeCashier={activeCashier}

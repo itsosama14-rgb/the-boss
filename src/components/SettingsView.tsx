@@ -25,7 +25,12 @@ import type {
 } from '../types/manager';
 import { BUSINESS_TYPES, CURRENCY_CATALOG } from '../utils/i18n';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
-import { AnimatedAlertBanner, MotionButton } from './MotionPrimitives';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface SettingsViewProps {
   org: Organization;
@@ -184,7 +189,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <MotionButton
           type="button"
           onClick={onOpenLivePreview}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition"
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition-opacity"
         >
           <Eye className="w-4 h-4" />
           فتح نافذة المعاينة المباشرة وتعديل التصميم
@@ -194,9 +199,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Account & Organization & Tax */}
-        <form onSubmit={handleSaveGeneral} className="lg:col-span-6 glass-panel rounded-2xl p-5 space-y-4">
+        <MotionStaggerItem className="lg:col-span-6">
+          <form onSubmit={handleSaveGeneral} className="glass-panel rounded-2xl p-5 space-y-4 h-full">
           <h2 className="text-base font-bold">إعدادات الحساب والمنشأة والضرائب</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
@@ -245,14 +251,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>تفعيل تفضيل التحقق الإضافي والأمان الصارم للجلسة</span>
           </label>
 
-          <MotionButton type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
+          <MotionButton type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity">
             {saving ? 'جارٍ الحفظ...' : 'حفظ الإعدادات'}
           </MotionButton>
-        </form>
+          </form>
+        </MotionStaggerItem>
 
         {/* Payment Methods & Quick Links */}
         <div className="lg:col-span-6 space-y-6">
-          <div className="glass-panel rounded-2xl p-5 space-y-3">
+          <MotionStaggerItem className="glass-panel rounded-2xl p-5 space-y-3">
             <h2 className="text-base font-bold">طرق الدفع المفعلة</h2>
             <p className="text-xs text-slate-600 dark:text-[#B8D6CD]">
               ملاحظة: طرق الدفع المحلية (بنك فلسطين، جوال باي، بال باي) تعمل حالياً كطرق تسجيل مرجعية في الفواتير دون ربط بوابة بنكية حية لعدم توفر مفاتيح API رسمية.
@@ -274,13 +281,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </form>
             )}
-          </div>
+          </MotionStaggerItem>
 
           {/* Backup, Restore & Quick Shortcuts */}
-          <div className="glass-panel rounded-2xl p-5 space-y-4">
+          <MotionStaggerItem className="glass-panel rounded-2xl p-5 space-y-4">
             <h2 className="text-base font-bold">النسخ الاحتياطي والاستعادة والاختصارات</h2>
             <div className="flex flex-wrap gap-2">
-              <MotionButton type="button" onClick={handleExportBackup} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition">
+              <MotionButton type="button" onClick={handleExportBackup} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity">
                 <Download className="w-4 h-4" />
                 تصدير نسخة احتياطية (JSON)
               </MotionButton>
@@ -298,9 +305,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button type="button" onClick={() => onNavigate('employees')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">الموظفون وسجل التدقيق</button>
               <button type="button" onClick={() => onNavigate('devices')} className="px-3 py-1.5 rounded-lg border border-[#0F6B5B]/20 dark:border-[#7FE0C7]/15 hover:bg-[#0F6B5B]/10 dark:hover:bg-[#1CA88A]/10 transition">إعدادات الأجهزة</button>
             </div>
-          </div>
+          </MotionStaggerItem>
         </div>
-      </div>
+      </MotionStaggerGrid>
     </div>
   );
 };

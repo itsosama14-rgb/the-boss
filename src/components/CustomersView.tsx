@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FileText, Search, Users, Wallet } from 'lucide-react';
+import { ExternalLink, FileText, Link2, Search, Users, Wallet } from 'lucide-react';
 import { commitAtomicBatchWrites, makeId, saveOrgDoc } from '../services/firestoreService';
 import type {
   AppLang,
@@ -13,7 +13,14 @@ import type {
 } from '../types/manager';
 import { arabicMatch, formatMoney } from '../utils/i18n';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
-import { AnimatedAlertBanner, MotionButton, MotionModal } from './MotionPrimitives';
+import { sanitizeExternalReceiptUrl } from '../utils/urlValidation';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionModal,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface CustomersViewProps {
   org: Organization;
@@ -62,6 +69,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [collectTarget, setCollectTarget] = useState<Customer | null>(null);
   const [collectAmount, setCollectAmount] = useState(0);
   const [collectAccountId, setCollectAccountId] = useState(accounts[0]?.id || '');
+  const [collectProviderName, setCollectProviderName] = useState('');
+  const [collectTransferRef, setCollectTransferRef] = useState('');
+  const [collectReceiptUrl, setCollectReceiptUrl] = useState('');
+  const [collectPendingConfirm, setCollectPendingConfirm] = useState(false);
 
   // Statement modal
   const [statementCustomer, setStatementCustomer] = useState<Customer | null>(null);
@@ -111,9 +122,22 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const handleCollectDebt = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!collectTarget || collectAmount <= 0) return;
+    setErrorMsg('');
+    const acc = accounts.find((a) => a.id === (collectAccountId || accounts[0]?.id));
+    const isBankTransfer = acc?.type === 'bank';
+    let safeReceiptUrl: string | undefined;
+    if (collectReceiptUrl.trim()) {
+      const validated = sanitizeExternalReceiptUrl(collectReceiptUrl);
+      if (!validated) {
+        setErrorMsg('رابط الوصل غير صالح. يجب أن يبدأ بـ https:// أو http://.');
+        return;
+      }
+      safeReceiptUrl = validated;
+    }
+
     setSaving(true);
     try {
-      const acc = accounts.find((a) => a.id === (collectAccountId || accounts[0]?.id));
+      const deferred = isBankTransfer && collectPendingConfirm;
       const rec: PaymentRecord = {
         id: makeId('rec'),
         orgId: org.id,
@@ -124,7 +148,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         storeId: selectedStoreId || stores[0]?.id || '',
         branchId: selectedBranchId || branches[0]?.id || '',
         accountId: acc?.id || 'acc_cash_main',
-        methodType: acc?.type === 'bank' ? 'bank_transfer' : 'cash',
+        methodType: isBankTransfer ? 'bank_transfer' : 'cash',
         methodName: acc?.name || 'نقداً',
         currency: org.baseCurrency,
         exchangeRate: 1,
@@ -135,6 +159,15 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         employeeName: actorName,
         notes: `سند قبض من العميل: ${collectTarget.name}`,
         paidAt: new Date().toISOString(),
+        ...(safeReceiptUrl ? { receiptUrl: safeReceiptUrl } : {}),
+        ...(collectTransferRef.trim() ? { transferReference: collectTransferRef.trim() } : {}),
+        ...(collectProviderName.trim() ? { providerName: collectProviderName.trim() } : {}),
+        ...(isBankTransfer || safeReceiptUrl
+          ? {
+              transferStatus: deferred ? 'pending_verification' : 'confirmed',
+              accountCredited: !deferred,
+            }
+          : {}),
       };
       const ops: Array<{ subcollection: string; id: string; data: Record<string, unknown>; isNew: boolean }> = [
         { subcollection: 'payments', id: rec.id, data: rec as unknown as Record<string, unknown>, isNew: true },
@@ -148,7 +181,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           isNew: false,
         },
       ];
-      if (acc) {
+      if (acc && !deferred) {
         ops.push({
           subcollection: 'accounts',
           id: acc.id,
@@ -158,7 +191,15 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       }
       await commitAtomicBatchWrites(org.id, ops);
       setCollectTarget(null);
-      setStatusMsg(`تم تحصيل مبلغ ${formatMoney(collectAmount, org.baseCurrency, lang)} من العميل (${collectTarget.name}).`);
+      setCollectProviderName('');
+      setCollectTransferRef('');
+      setCollectReceiptUrl('');
+      setCollectPendingConfirm(false);
+      setStatusMsg(
+        deferred
+          ? `تم تسجيل حوالة من العميل (${collectTarget.name}) بانتظار التأكيد في المحاسبة.`
+          : `تم تحصيل مبلغ ${formatMoney(collectAmount, org.baseCurrency, lang)} من العميل (${collectTarget.name}).`,
+      );
       await onReload();
     } finally {
       setSaving(false);
@@ -188,25 +229,27 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {canManage && (
-          <form onSubmit={handleAddCustomer} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
-            <h2 className="text-base font-bold">إضافة عميل جديد</h2>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العميل *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <div>
-              <label className="text-[11px] text-slate-500 block mb-1">الحد الائتماني الأقصى ({org.baseCurrency})</label>
-              <input type="number" min={0} value={creditLimit} onChange={(e) => setCreditLimit(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
-            </div>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
-            <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
-              حفظ العميل
-            </MotionButton>
-          </form>
+          <MotionStaggerItem className="lg:col-span-4 h-fit">
+            <form onSubmit={handleAddCustomer} className="glass-panel rounded-2xl p-5 space-y-3">
+              <h2 className="text-base font-bold">إضافة عميل جديد</h2>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العميل *" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الهاتف" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="العنوان" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <div>
+                <label className="text-[11px] text-slate-500 block mb-1">الحد الائتماني الأقصى ({org.baseCurrency})</label>
+                <input type="number" min={0} value={creditLimit} onChange={(e) => setCreditLimit(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm tabular-nums" />
+              </div>
+              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات" className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm" />
+              <MotionButton type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity">
+                حفظ العميل
+              </MotionButton>
+            </form>
+          </MotionStaggerItem>
         )}
 
-        <div className={`${canManage ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
+        <MotionStaggerItem className={`${canManage ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-2xl p-5 overflow-x-auto`}>
           {filtered.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">لا يوجد عملاء مسجلون بعد.</p>
           ) : (
@@ -257,8 +300,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               </tbody>
             </table>
           )}
-        </div>
-      </div>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
 
       <MotionModal
         isOpen={Boolean(collectTarget)}
@@ -266,12 +309,51 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         ariaLabel="تحصيل دفعة من العميل"
       >
         {collectTarget && (
-          <form onSubmit={handleCollectDebt} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-4">
+          <form onSubmit={handleCollectDebt} className="glass-panel rounded-2xl max-w-sm w-full p-5 space-y-3">
             <h3 className="text-base font-bold">تحصيل دفعة من العميل: {collectTarget.name}</h3>
             <input type="number" step="0.01" max={collectTarget.debtBalance} value={collectAmount} onChange={(e) => setCollectAmount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm tabular-nums" />
             <select value={collectAccountId || accounts[0]?.id || ''} onChange={(e) => setCollectAccountId(e.target.value)} className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm">
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
+            {accounts.find((a) => a.id === (collectAccountId || accounts[0]?.id))?.type === 'bank' && (
+              <div className="space-y-2 p-3 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-[#0F6B5B] dark:text-[#7FE0C7]">
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>بيانات الحوالة ورابط الوصل (اختياري)</span>
+                </div>
+                <input
+                  type="text"
+                  value={collectProviderName}
+                  onChange={(e) => setCollectProviderName(e.target.value)}
+                  placeholder="اسم البنك أو المحفظة"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5"
+                />
+                <input
+                  type="text"
+                  value={collectTransferRef}
+                  onChange={(e) => setCollectTransferRef(e.target.value)}
+                  placeholder="رقم الحوالة / المرجع"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5 font-mono-tabular"
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={collectReceiptUrl}
+                  onChange={(e) => setCollectReceiptUrl(e.target.value)}
+                  placeholder="https://... رابط الوصل للمتابعة"
+                  className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17] px-2.5 py-1.5 text-left"
+                />
+                <label className="flex items-center gap-2 cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={collectPendingConfirm}
+                    onChange={(e) => setCollectPendingConfirm(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>تعليق الرصيد لحين تأكيد الحوالة في المحاسبة</span>
+                </label>
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setCollectTarget(null)} className="px-3 py-2 rounded-xl border text-xs">إلغاء</button>
               <MotionButton type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold">تأكيد القبض</MotionButton>
@@ -316,12 +398,23 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   <span className="tabular-nums font-semibold">إجمالي: {formatMoney(s.totalAmount, s.currency, lang)} · ذمة: {formatMoney(s.debtAmount, s.currency, lang)}</span>
                 </div>
               ))}
-              {payments.filter((p) => p.partyId === statementCustomer.id && p.direction === 'customer_receipt').map((p) => (
-                <div key={p.id} className="flex justify-between p-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
-                  <span>سند قبض ({p.paidAt.slice(0, 10)}) - {p.methodName}</span>
-                  <span className="tabular-nums font-bold text-emerald-500">-{formatMoney(p.amountBase, org.baseCurrency, lang)}</span>
-                </div>
-              ))}
+              {payments.filter((p) => p.partyId === statementCustomer.id && p.direction === 'customer_receipt').map((p) => {
+                const safeUrl = sanitizeExternalReceiptUrl(p.receiptUrl);
+                return (
+                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
+                    <div className="flex items-center gap-2">
+                      <span>سند قبض ({p.paidAt.slice(0, 10)}) - {p.providerName || p.methodName}</span>
+                      {safeUrl && (
+                        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-[#0F6B5B] dark:text-[#7FE0C7] underline">
+                          <ExternalLink className="w-3 h-3" />
+                          الوصل
+                        </a>
+                      )}
+                    </div>
+                    <span className="tabular-nums font-bold text-emerald-500">-{formatMoney(p.amountBase, org.baseCurrency, lang)}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

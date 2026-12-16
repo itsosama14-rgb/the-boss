@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import { Camera, Printer, ScanBarcode, X } from 'lucide-react';
+import { Camera, CheckCircle2, Printer, ScanBarcode, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { playBarcodeSuccessFeedback } from '../utils/appPermissions';
 import { formatMoney } from '../utils/i18n';
 import { UTILITY_ICON_COLORS } from '../utils/iconColors';
 import { MotionButton, MotionModal } from './MotionPrimitives';
@@ -172,14 +174,32 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   onDetected,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const handledRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [manualCode, setManualCode] = useState('');
+  const [detectedCode, setDetectedCode] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+    let closeTimer: number | null = null;
     let controls: { stop: () => void } | null = null;
+    handledRef.current = false;
     setErrorMsg('');
+    setDetectedCode('');
+
+    const triggerCapture = (text: string) => {
+      if (handledRef.current || cancelled) return;
+      handledRef.current = true;
+      controls?.stop();
+      setDetectedCode(text);
+      playBarcodeSuccessFeedback();
+      closeTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        onDetected(text);
+        onClose();
+      }, 360);
+    };
 
     const startScanner = async () => {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -191,12 +211,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         const reader = new BrowserMultiFormatReader();
         if (!videoRef.current) return;
         controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
-          if (cancelled) return;
+          if (cancelled || handledRef.current) return;
           if (result) {
             const text = result.getText().trim();
             if (text) {
-              onDetected(text);
-              onClose();
+              triggerCapture(text);
             }
           } else if (err && err.name !== 'NotFoundException') {
             // Keep scanning silently on frame decode miss
@@ -217,6 +236,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
     return () => {
       cancelled = true;
+      if (closeTimer) window.clearTimeout(closeTimer);
       controls?.stop();
     };
   }, [isOpen, onClose, onDetected]);
@@ -234,7 +254,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             <span className={`w-9 h-9 rounded-[11px] ios-glass-icon ${UTILITY_ICON_COLORS.barcode.glassTint} ${UTILITY_ICON_COLORS.barcode.iconText} flex items-center justify-center`}>
               <Camera className="w-4 h-4 relative z-10" />
             </span>
-            مسح الباركود بالكاميرا
+            مسح الباركود التلقائي بالكاميرا
           </h3>
           <button
             type="button"
@@ -246,8 +266,33 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           </button>
         </div>
 
-        <div className="rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-white/10">
+        <div className="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-white/10">
           <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
+
+          {/* Scanning reticle */}
+          {!detectedCode && !errorMsg && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="w-56 h-28 rounded-xl border-2 border-[#7FE0C7]/75 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]" />
+            </div>
+          )}
+
+          {/* Automatic Green Checkmark Feedback */}
+          <AnimatePresence>
+            {detectedCode && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-emerald-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 text-white p-4 text-center"
+              >
+                <div className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-[0_0_32px_rgba(16,185,129,0.75)]">
+                  <CheckCircle2 className="w-10 h-10" />
+                </div>
+                <p className="text-sm font-bold text-emerald-300">✓ تم مسح الباركود تلقائياً</p>
+                <p className="text-xs font-mono-tabular text-white/90">{detectedCode}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {errorMsg && (

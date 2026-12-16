@@ -1,20 +1,22 @@
 import type { Transition, Variants } from 'motion/react';
 import type { AppLang, NavSectionId } from '../types/manager';
 
-export const MOTION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+// Exponential deceleration curve: snappy start, zero sluggish tail
+export const MOTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 export const MOTION_SPRING: Transition = {
   type: 'spring',
-  stiffness: 380,
-  damping: 32,
-  mass: 0.75,
+  stiffness: 460,
+  damping: 34,
+  mass: 0.65,
 };
 
-export const PAGE_TRANSITION_DURATION_S = 0.38; // Within 350-450ms spec
-export const PAGE_EXIT_DURATION_S = 0.16;
-export const MODAL_TRANSITION_DURATION_S = 0.24;
-export const MICRO_TRANSITION_DURATION_S = 0.16;
-export const STAGGER_STEP_S = 0.045;
-export const MAX_STAGGER_DELAY_S = 0.28;
+export const PAGE_TRANSITION_DURATION_S = 0.35;
+export const PAGE_REVISIT_DURATION_S = 0.18;
+export const PAGE_EXIT_DURATION_S = 0.08;
+export const MODAL_TRANSITION_DURATION_S = 0.2;
+export const MICRO_TRANSITION_DURATION_S = 0.14;
+export const STAGGER_STEP_S = 0.032;
+export const MAX_STAGGER_DELAY_S = 0.18;
 
 export const SECTION_ORDER: readonly NavSectionId[] = [
   'dashboard',
@@ -48,15 +50,17 @@ export function getNavigationDirection(from: NavSectionId, to: NavSectionId): 1 
 }
 
 /**
- * Computes GPU-friendly page transition variants honoring RTL/LTR direction
- * and reduced-motion accessibility preferences.
+ * Computes GPU-friendly page transition variants honoring RTL/LTR direction,
+ * first-visit vs revisit speed, and reduced-motion accessibility preferences.
+ * Notice: avoids scaling huge page wrappers so GPU rasterization stays feather-light.
  */
 export function buildPageTransitionVariants(params: {
   direction: 1 | -1;
   lang: AppLang;
   reducedMotion?: boolean;
+  isFirstVisit?: boolean;
 }): Variants {
-  const { direction, lang, reducedMotion = false } = params;
+  const { direction, lang, reducedMotion = false, isFirstVisit = true } = params;
   if (reducedMotion) {
     return {
       initial: { opacity: 0 },
@@ -65,32 +69,27 @@ export function buildPageTransitionVariants(params: {
     };
   }
 
-  // In RTL (Arabic), forward progress glides gently from start (right) to end (left) or subtle depth
   const rtlSign = lang === 'ar' ? -1 : 1;
-  const offsetPx = 18 * direction * rtlSign;
+  const offsetPx = (isFirstVisit ? 10 : 6) * direction * rtlSign;
+  const duration = isFirstVisit ? PAGE_TRANSITION_DURATION_S : PAGE_REVISIT_DURATION_S;
 
   return {
     initial: {
       opacity: 0,
-      scale: 0.986,
       x: offsetPx,
-      y: 6,
+      y: isFirstVisit ? 8 : 3,
     },
     animate: {
       opacity: 1,
-      scale: 1,
       x: 0,
       y: 0,
       transition: {
-        duration: PAGE_TRANSITION_DURATION_S,
+        duration,
         ease: MOTION_EASE,
       },
     },
     exit: {
       opacity: 0,
-      scale: 0.992,
-      x: -offsetPx * 0.55,
-      y: -4,
       transition: {
         duration: PAGE_EXIT_DURATION_S,
         ease: MOTION_EASE,
@@ -100,7 +99,7 @@ export function buildPageTransitionVariants(params: {
 }
 
 /**
- * Sequential stagger container & item variants for dashboard cards & lists.
+ * Sequential stagger container & item pop-in variants for first-visit section reveals.
  */
 export function buildStaggerContainerVariants(
   staggerStep = STAGGER_STEP_S,
@@ -113,12 +112,12 @@ export function buildStaggerContainerVariants(
     };
   }
   return {
-    hidden: { opacity: 0 },
+    hidden: { opacity: 1 },
     visible: {
       opacity: 1,
       transition: {
         staggerChildren: staggerStep,
-        delayChildren: 0.03,
+        delayChildren: 0.015,
       },
     },
   };
@@ -132,13 +131,13 @@ export function buildStaggerItemVariants(reducedMotion = false): Variants {
     };
   }
   return {
-    hidden: { opacity: 0, y: 12, scale: 0.985 },
+    hidden: { opacity: 0, y: 12, scale: 0.965 },
     visible: {
       opacity: 1,
       y: 0,
       scale: 1,
       transition: {
-        duration: 0.34,
+        duration: 0.28,
         ease: MOTION_EASE,
       },
     },
@@ -154,7 +153,7 @@ export function buildDialogVariants(reducedMotion = false): Variants {
     };
   }
   return {
-    initial: { opacity: 0, scale: 0.95, y: 12 },
+    initial: { opacity: 0, scale: 0.96, y: 8 },
     animate: {
       opacity: 1,
       scale: 1,
@@ -167,9 +166,9 @@ export function buildDialogVariants(reducedMotion = false): Variants {
     exit: {
       opacity: 0,
       scale: 0.97,
-      y: 8,
+      y: 4,
       transition: {
-        duration: 0.16,
+        duration: 0.14,
         ease: MOTION_EASE,
       },
     },
@@ -187,20 +186,20 @@ export function buildDrawerVariants(lang: AppLang, reducedMotion = false): Varia
   // Drawer opens from the start side: right in RTL ('100%'), left in LTR ('-100%')
   const hiddenX = lang === 'ar' ? '100%' : '-100%';
   return {
-    initial: { x: hiddenX, opacity: 0.8 },
+    initial: { x: hiddenX, opacity: 0.9 },
     animate: {
       x: 0,
       opacity: 1,
       transition: {
-        duration: 0.28,
+        duration: 0.24,
         ease: MOTION_EASE,
       },
     },
     exit: {
       x: hiddenX,
-      opacity: 0.6,
+      opacity: 0.8,
       transition: {
-        duration: 0.2,
+        duration: 0.18,
         ease: MOTION_EASE,
       },
     },
@@ -216,22 +215,22 @@ export function buildDropdownVariants(reducedMotion = false): Variants {
     };
   }
   return {
-    initial: { opacity: 0, scale: 0.97, y: -6 },
+    initial: { opacity: 0, scale: 0.97, y: -4 },
     animate: {
       opacity: 1,
       scale: 1,
       y: 0,
       transition: {
-        duration: 0.18,
+        duration: 0.16,
         ease: MOTION_EASE,
       },
     },
     exit: {
       opacity: 0,
-      scale: 0.97,
-      y: -4,
+      scale: 0.98,
+      y: -3,
       transition: {
-        duration: 0.12,
+        duration: 0.1,
         ease: MOTION_EASE,
       },
     },
@@ -247,19 +246,19 @@ export function buildToastVariants(lang: AppLang, reducedMotion = false): Varian
     };
   }
   return {
-    initial: { opacity: 0, y: -10, x: lang === 'ar' ? -10 : 10, scale: 0.97 },
+    initial: { opacity: 0, y: -8, x: lang === 'ar' ? -8 : 8, scale: 0.97 },
     animate: {
       opacity: 1,
       y: 0,
       x: 0,
       scale: 1,
-      transition: { duration: 0.24, ease: MOTION_EASE },
+      transition: { duration: 0.2, ease: MOTION_EASE },
     },
     exit: {
       opacity: 0,
-      y: -8,
+      y: -6,
       scale: 0.97,
-      transition: { duration: 0.16, ease: MOTION_EASE },
+      transition: { duration: 0.14, ease: MOTION_EASE },
     },
   };
 }
@@ -272,3 +271,43 @@ export function interpolateCount(from: number, to: number, progress: number): nu
   const eased = 1 - Math.pow(1 - clamped, 3);
   return from + (to - from) * eased;
 }
+
+/**
+ * Subtle tactile horizontal shake keyframes for invalid codes / form errors.
+ */
+export function buildErrorShakeAnimation(reducedMotion = false) {
+  if (reducedMotion) {
+    return { x: 0, transition: { duration: 0.01 } };
+  }
+  return {
+    x: [0, -7, 7, -5, 5, -2, 0],
+    transition: { duration: 0.34, ease: MOTION_EASE },
+  };
+}
+
+/**
+ * Smooth spring confirmation scale & opacity reveal for verified OTP/actions.
+ */
+export function buildSuccessConfirmVariants(reducedMotion = false): Variants {
+  if (reducedMotion) {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1, transition: { duration: 0.01 } },
+    };
+  }
+  return {
+    initial: { opacity: 0, scale: 0.86, y: 6 },
+    animate: {
+      opacity: 1,
+      scale: 1,
+      y: 0,
+      transition: {
+        type: 'spring',
+        stiffness: 420,
+        damping: 26,
+        mass: 0.7,
+      },
+    },
+  };
+}
+

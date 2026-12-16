@@ -18,6 +18,12 @@ import type {
   SyncQueueItem,
 } from '../types/manager';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import {
+  AnimatedAlertBanner,
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 interface DevicesSyncViewProps {
   org: Organization;
@@ -146,22 +152,18 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
           </div>
         </div>
 
-        <button
+        <MotionButton
           type="button"
           onClick={handleManualSync}
           disabled={syncing || !isOnline}
-          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-50 shadow-sm hover:opacity-95 transition"
+          className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-50 shadow-sm hover:opacity-95 transition-opacity"
         >
           <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
           مزامنة الآن ({syncQueue.length} بانتظار الرفع)
-        </button>
+        </MotionButton>
       </div>
 
-      {statusMsg && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
-          {statusMsg}
-        </div>
-      )}
+      <AnimatedAlertBanner message={statusMsg} tone="status" />
 
       {/* Offline Sync Queue & Conflict Resolution */}
       {syncQueue.length > 0 && (
@@ -216,57 +218,59 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <form onSubmit={handleRegisterDevice} className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit">
-          <h2 className="text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
-            تسجيل جهاز جديد
-          </h2>
-          <input
-            type="text"
-            value={devName}
-            onChange={(e) => setDevName(e.target.value)}
-            placeholder="اسم الجهاز (مثال: جوال كاشير الفرع الأول)"
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
-          />
-          <select
-            value={devType}
-            onChange={(e) => setDevType(e.target.value as DeviceRecord['deviceType'])}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
-          >
-            <option value="android_phone">هاتف أندرويد (PWA)</option>
-            <option value="pos_terminal">جهاز نقطة بيع (POS)</option>
-            <option value="desktop">جهاز كمبيوتر / لابتوب</option>
-            <option value="warehouse_tablet">تابلت مستودع</option>
-          </select>
-          <select
-            value={storeId || stores[0]?.id || ''}
-            onChange={(e) => setStoreId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
-          >
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={branchId || branches[0]?.id || ''}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
-          >
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
-            تسجيل الجهاز
-          </button>
-        </form>
+      <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <MotionStaggerItem className="lg:col-span-4 h-fit">
+          <form onSubmit={handleRegisterDevice} className="glass-panel rounded-2xl p-5 space-y-3">
+            <h2 className="text-base font-bold flex items-center gap-2">
+              <Plus className="w-4 h-4 text-[#0F6B5B] dark:text-[#7FE0C7]" />
+              تسجيل جهاز جديد
+            </h2>
+            <input
+              type="text"
+              value={devName}
+              onChange={(e) => setDevName(e.target.value)}
+              placeholder="اسم الجهاز (مثال: جوال كاشير الفرع الأول)"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#0B1D17]/70 px-3 py-2 text-sm"
+            />
+            <select
+              value={devType}
+              onChange={(e) => setDevType(e.target.value as DeviceRecord['deviceType'])}
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
+            >
+              <option value="android_phone">هاتف أندرويد (PWA)</option>
+              <option value="pos_terminal">جهاز نقطة بيع (POS)</option>
+              <option value="desktop">جهاز كمبيوتر / لابتوب</option>
+              <option value="warehouse_tablet">تابلت مستودع</option>
+            </select>
+            <select
+              value={storeId || stores[0]?.id || ''}
+              onChange={(e) => setStoreId(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
+            >
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={branchId || branches[0]?.id || ''}
+              onChange={(e) => setBranchId(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0B1D17] px-3 py-2 text-sm"
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <MotionButton type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity">
+              تسجيل الجهاز
+            </MotionButton>
+          </form>
+        </MotionStaggerItem>
 
-        <div className="lg:col-span-8 glass-panel rounded-2xl p-5 space-y-3">
+        <MotionStaggerItem className="lg:col-span-8 glass-panel rounded-2xl p-5 space-y-3">
           <h2 className="text-base font-bold">الأجهزة المسجلة ({devices.length})</h2>
           {devices.map((d) => (
             <div
@@ -303,8 +307,8 @@ export const DevicesSyncView: React.FC<DevicesSyncViewProps> = ({
               </div>
             </div>
           ))}
-        </div>
-      </div>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
     </div>
   );
 };

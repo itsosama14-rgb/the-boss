@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { BarChart3, Download, Printer } from 'lucide-react';
 import type {
   AppLang,
@@ -21,7 +21,11 @@ import { computeFinancialSummary } from '../utils/accountingLogic';
 import { formatMoney } from '../utils/i18n';
 import { SECTION_ICON_COLORS } from '../utils/iconColors';
 import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
-import { MotionButton } from './MotionPrimitives';
+import {
+  MotionButton,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from './MotionPrimitives';
 
 export type ReportKind =
   | 'daily_sales'
@@ -100,6 +104,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   selectedBranchId,
 }) => {
   const [reportKind, setReportKind] = useState<ReportKind>('profit_loss');
+  const reduced = Boolean(useReducedMotion());
 
   const scopedSales = useMemo(
     () =>
@@ -364,7 +369,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <MotionButton
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition"
+            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-medium flex items-center gap-1.5 hover:border-[#1CA88A]/50 transition-colors"
           >
             <Download className="w-4 h-4" />
             تصدير Excel / CSV
@@ -372,7 +377,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <MotionButton
             type="button"
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
+            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity"
           >
             <Printer className="w-4 h-4" />
             طباعة / PDF
@@ -380,8 +385,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
-      {/* 17 Report Selector Grid */}
-      <div className="flex flex-wrap gap-1.5 no-print">
+      {/* 17 Report Selector Grid & Active Report */}
+      <MotionStaggerGrid className="space-y-6">
+        <MotionStaggerItem className="flex flex-wrap gap-1.5 no-print">
         {REPORT_TYPES.map((rt) => {
           const active = reportKind === rt.id;
           return (
@@ -406,17 +412,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </button>
           );
         })}
-      </div>
+        </MotionStaggerItem>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={reportKind}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.2, ease: MOTION_EASE }}
-          className="glass-panel rounded-2xl p-5 overflow-x-auto"
-        >
+        <MotionStaggerItem>
+          <motion.div
+            key={reportKind}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { opacity: 1, y: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
+            className="glass-panel rounded-2xl p-5 overflow-x-auto"
+          >
           <h2 className="text-base font-bold mb-4">
             {REPORT_TYPES.find((r) => r.id === reportKind)?.label} — {org.name}
           </h2>
@@ -446,8 +450,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </tbody>
             </table>
           )}
-        </motion.div>
-      </AnimatePresence>
+          </motion.div>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
     </div>
   );
 };

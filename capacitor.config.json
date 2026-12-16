@@ -1,8 +1,20 @@
 {
-  "appId": "com.itsosama.manager",
+  "appId": "com.manager.storeapp",
   "appName": "MANAGER",
   "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["vlwgmbkadivchriafsca.supabase.co"]
+  },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "backgroundColor": "#0B1D17"
+    }
   }
 }

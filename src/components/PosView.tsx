@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
+  KeyRound,
+  Link2,
   Minus,
   Plus,
   ScanBarcode,
@@ -18,14 +20,17 @@ import {
   saveOrgDoc,
 } from '../services/firestoreService';
 import { putSyncQueueItem } from '../services/offlineDb';
-import { SECTION_ICON_COLORS } from '../utils/iconColors';
+import { playBarcodeSuccessFeedback } from '../utils/appPermissions';
+import { SECTION_ICON_COLORS, UTILITY_ICON_COLORS } from '../utils/iconColors';
 import { MOTION_EASE, MOTION_SPRING } from '../utils/motionPresets';
+import { sanitizeExternalReceiptUrl } from '../utils/urlValidation';
 import {
   AnimatedAlertBanner,
   AnimatedNumber,
   MotionButton,
   MotionModal,
-  useCanHover,
+  MotionStaggerGrid,
+  MotionStaggerItem,
 } from './MotionPrimitives';
 import type {
   AppLang,
@@ -80,12 +85,15 @@ interface PosViewProps {
   selectedBranchId: string;
   allowNegativeStock: boolean;
   canQuickAddProduct: boolean;
+  autoOpenCamera?: boolean;
+  onAutoCameraConsumed?: () => void;
   onOfflineSaleRecorded: (bundle: {
     sale: Sale;
     updatedLevels: StockLevel[];
     updatedCustomer?: Customer;
     updatedCashSession?: CashSession;
   }) => void;
+  onOpenPinModal?: () => void;
   onReload: () => Promise<void>;
 }
 
@@ -114,7 +122,10 @@ export const PosView: React.FC<PosViewProps> = ({
   selectedBranchId,
   allowNegativeStock,
   canQuickAddProduct,
+  autoOpenCamera,
+  onAutoCameraConsumed,
   onOfflineSaleRecorded,
+  onOpenPinModal,
   onReload,
 }) => {
   const effectiveStoreId = selectedStoreId || stores[0]?.id || '';
@@ -140,8 +151,17 @@ export const PosView: React.FC<PosViewProps> = ({
   const [payments, setPayments] = useState<SalePaymentSplit[]>([]);
   const [selectedPayMethodId, setSelectedPayMethodId] = useState(paymentMethods[0]?.id || '');
   const [payAmountInput, setPayAmountInput] = useState<string>('');
+  const [payReceiptUrl, setPayReceiptUrl] = useState('');
+  const [payTransferRef, setPayTransferRef] = useState('');
+  const [payProviderName, setPayProviderName] = useState('');
+  const [payPendingVerification, setPayPendingVerification] = useState(true);
 
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [lastScanBadge, setLastScanBadge] = useState<{
+    name: string;
+    price: number;
+    code: string;
+  } | null>(null);
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
   const [quickProdName, setQuickProdName] = useState('');
   const [quickProdPrice, setQuickProdPrice] = useState(0);
@@ -155,7 +175,19 @@ export const PosView: React.FC<PosViewProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const reduced = Boolean(useReducedMotion());
-  const canHover = useCanHover();
+
+  useEffect(() => {
+    if (autoOpenCamera) {
+      setCameraOpen(true);
+      onAutoCameraConsumed?.();
+    }
+  }, [autoOpenCamera, onAutoCameraConsumed]);
+
+  useEffect(() => {
+    if (!lastScanBadge) return;
+    const timer = window.setTimeout(() => setLastScanBadge(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [lastScanBadge]);
 
   const openSession = useMemo(
     () =>
@@ -210,7 +242,19 @@ export const PosView: React.FC<PosViewProps> = ({
     const hit = findProductOrVariantByBarcode({ barcode: clean, products, variants });
     if (hit.found && hit.product) {
       addProductToCart(hit.product, hit.variant);
-      setStatusMsg(`تمت إضافة (${hit.product.name}${hit.variant ? ` - ${hit.variant.name}` : ''}) للسلة.`);
+      const linkedPrice = hit.variant
+        ? pricingMode === 'wholesale'
+          ? hit.variant.wholesalePrice
+          : hit.variant.retailPrice
+        : pricingMode === 'wholesale'
+          ? hit.product.wholesalePrice
+          : hit.product.retailPrice;
+      const label = `${hit.product.name}${hit.variant ? ` - ${hit.variant.name}` : ''}`;
+      setLastScanBadge({ name: label, price: linkedPrice, code: clean });
+      playBarcodeSuccessFeedback();
+      setStatusMsg(
+        `✓ تمت قراءة (${label}) — السعر المربوط ${formatMoney(linkedPrice, org.baseCurrency, lang)} أضيف للمبيعات فوراً.`,
+      );
       setBarcodeInput('');
     } else {
       setUnknownBarcode(clean);
@@ -278,12 +322,31 @@ export const PosView: React.FC<PosViewProps> = ({
   }, [cart, pricingMode, invoiceDiscountPct, payments]);
 
   const activeMethods = paymentMethods.filter((pm) => pm.isActive);
+  const selectedPaymentMethod = activeMethods.find(
+    (m) => m.id === (selectedPayMethodId || activeMethods[0]?.id),
+  );
+  const isTransferLikeMethod = Boolean(
+    selectedPaymentMethod &&
+      selectedPaymentMethod.type !== 'cash' &&
+      selectedPaymentMethod.type !== 'credit',
+  );
 
   const handleAddSplitPayment = () => {
-    const method = activeMethods.find((m) => m.id === (selectedPayMethodId || activeMethods[0]?.id));
+    const method = selectedPaymentMethod;
     if (!method) return;
     const amt = Number(payAmountInput) > 0 ? Number(payAmountInput) : cartTotals.remaining;
     if (amt <= 0) return;
+
+    let cleanReceipt: string | undefined;
+    if (payReceiptUrl.trim()) {
+      const sanitized = sanitizeExternalReceiptUrl(payReceiptUrl);
+      if (!sanitized) {
+        setErrorMsg('رابط الوصل غير صالح؛ يجب أن يبدأ بـ https:// أو http:// فقط.');
+        return;
+      }
+      cleanReceipt = sanitized;
+    }
+
     setPayments((prev) => [
       ...prev,
       {
@@ -291,9 +354,16 @@ export const PosView: React.FC<PosViewProps> = ({
         methodName: method.nameAr,
         methodType: method.type,
         amount: roundMoney(amt),
+        ...(cleanReceipt ? { receiptUrl: cleanReceipt } : {}),
+        ...(payTransferRef.trim() ? { transferReference: payTransferRef.trim() } : {}),
+        ...(payProviderName.trim() ? { providerName: payProviderName.trim() } : {}),
+        ...(isTransferLikeMethod ? { pendingVerification: payPendingVerification } : {}),
       },
     ]);
     setPayAmountInput('');
+    setPayReceiptUrl('');
+    setPayTransferRef('');
+    setPayProviderName('');
   };
 
   const handleOpenCashSession = async () => {
@@ -506,6 +576,18 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenPinModal && (
+            <button
+              type="button"
+              onClick={onOpenPinModal}
+              className="px-3 py-1.5 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-[#0F6B5B]/25 transition-colors whitespace-nowrap"
+            >
+              <span className={`w-6 h-6 rounded-lg ios-glass-icon ${UTILITY_ICON_COLORS.pin.glassTint} ${UTILITY_ICON_COLORS.pin.iconText} flex items-center justify-center shrink-0`}>
+                <KeyRound className="w-3.5 h-3.5 relative z-10" />
+              </span>
+              {activeCashier ? `الكاشير: ${activeCashier.name}` : 'تبديل الكاشير (PIN)'}
+            </button>
+          )}
           {openSession ? (
             <div className="flex items-center gap-2 text-xs">
               <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-semibold">
@@ -547,9 +629,9 @@ export const PosView: React.FC<PosViewProps> = ({
       <AnimatedAlertBanner message={errorMsg} tone="error" lang={lang} />
       <AnimatedAlertBanner message={statusMsg} tone="status" lang={lang} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <MotionStaggerGrid className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Barcode Scanner + Product Catalog */}
-        <div className="lg:col-span-7 space-y-4">
+        <MotionStaggerItem className="lg:col-span-7 space-y-4">
           <div className="glass-panel rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap gap-2">
               <form
@@ -618,6 +700,26 @@ export const PosView: React.FC<PosViewProps> = ({
               </select>
             </div>
 
+            <AnimatePresence>
+              {lastScanBadge && (
+                <motion.div
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="rounded-xl border border-emerald-500/45 bg-emerald-500/12 px-3 py-2 flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-300"
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span className="font-bold">✓ {lastScanBadge.name}</span>
+                    <span className="font-mono-tabular opacity-75">({lastScanBadge.code})</span>
+                  </div>
+                  <span className="font-bold tabular-nums">
+                    +{formatMoney(lastScanBadge.price, org.baseCurrency, lang)}
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Category Tabs */}
             <div className="flex flex-wrap gap-1.5">
               <motion.button
@@ -674,16 +776,18 @@ export const PosView: React.FC<PosViewProps> = ({
             {visibleProducts.map((p) => {
               const lvlId = effectiveWarehouse ? buildStockLevelId(effectiveWarehouse.id, p.id) : '';
               const avail = lvlId ? levelsMap.get(lvlId)?.quantity ?? 0 : 0;
+              const inCartQty = cart
+                .filter((line) => line.product.id === p.id)
+                .reduce((sum, line) => sum + line.quantity, 0);
+              const liveAvail = avail - inCartQty;
               const price = pricingMode === 'wholesale' ? p.wholesalePrice : p.retailPrice;
-              const isLow = avail <= p.minStock;
+              const isLow = liveAvail <= p.minStock;
               return (
-                <motion.button
+                <button
                   key={p.id}
                   type="button"
-                  whileHover={canHover && !reduced ? { y: -2, transition: { duration: 0.14, ease: MOTION_EASE } } : undefined}
-                  whileTap={reduced ? undefined : { scale: 0.97 }}
                   onClick={() => addProductToCart(p)}
-                  className="glass-panel rounded-2xl p-3 text-right hover:border-[#1CA88A] transition-colors flex flex-col justify-between gap-2"
+                  className="glass-panel rounded-2xl p-3 text-right hover:border-[#1CA88A] hover:-translate-y-0.5 active:scale-[0.98] transition-[transform,border-color] duration-150 flex flex-col justify-between gap-2"
                 >
                   <div>
                     <p className="text-sm font-bold line-clamp-2">{p.name}</p>
@@ -695,10 +799,10 @@ export const PosView: React.FC<PosViewProps> = ({
                     </span>
                     <span className={`tabular-nums inline-flex items-center gap-1 ${isLow ? 'text-amber-500 font-semibold' : 'text-slate-500 dark:text-[#B8D6CD]'}`}>
                       {isLow && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
-                      متاح: {avail}
+                      متاح: {liveAvail}
                     </span>
                   </div>
-                </motion.button>
+                </button>
               );
             })}
             {visibleProducts.length === 0 && (
@@ -707,10 +811,10 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </MotionStaggerItem>
 
         {/* Right: Cart & Multi-Payment Checkout */}
-        <div className="lg:col-span-5 glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <MotionStaggerItem className="lg:col-span-5 glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
@@ -752,7 +856,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   اختر أصنافاً من القائمة أو امسح الباركود لإضافتها للفاتورة.
                 </p>
               ) : (
-                <AnimatePresence initial={false} mode="popLayout">
+                <AnimatePresence initial={false}>
                   {cart.map((line, idx) => {
                     const unitP = line.variant
                       ? pricingMode === 'wholesale'
@@ -764,18 +868,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     return (
                       <motion.div
                         key={`${line.product.id}_${line.variant?.id ?? ''}`}
-                        layout={!reduced}
-                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
                         animate={{
                           opacity: 1,
                           y: 0,
-                          scale: 1,
-                          transition: { duration: reduced ? 0.01 : 0.22, ease: MOTION_EASE },
+                          transition: { duration: reduced ? 0.01 : 0.16, ease: MOTION_EASE },
                         }}
                         exit={
                           reduced
                             ? { opacity: 0, transition: { duration: 0.01 } }
-                            : { opacity: 0, scale: 0.94, x: lang === 'ar' ? -14 : 14, transition: { duration: 0.16 } }
+                            : { opacity: 0, transition: { duration: 0.12 } }
                         }
                         className="p-2.5 rounded-xl border border-slate-200 dark:border-white/10 space-y-1.5 bg-white/40 dark:bg-white/[0.02]"
                       >
@@ -861,7 +963,7 @@ export const PosView: React.FC<PosViewProps> = ({
             {/* Multi-payment Split */}
             {cart.length > 0 && (
               <div className="space-y-2 border-t border-slate-200 dark:border-white/10 pt-2">
-                <p className="text-xs font-semibold">تقسيم الدفع (نقدي / بنكي / محلي / آجل)</p>
+                <p className="text-xs font-semibold">تقسيم الدفع (نقدي / محفظة / بنك / آجل)</p>
                 <div className="flex gap-1.5">
                   <select
                     value={selectedPayMethodId || activeMethods[0]?.id || ''}
@@ -890,10 +992,61 @@ export const PosView: React.FC<PosViewProps> = ({
                     إضافة
                   </button>
                 </div>
+
+                {isTransferLikeMethod && (
+                  <div className="rounded-xl border border-[#1CA88A]/25 bg-[#1CA88A]/5 p-2.5 space-y-2 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={payProviderName}
+                        onChange={(e) => setPayProviderName(e.target.value)}
+                        placeholder="البنك / المحفظة (مثال: جوال باي / بلك)"
+                        className="rounded-lg border border-slate-300 dark:border-white/15 bg-white/85 dark:bg-[#0B1D17]/80 px-2.5 py-1.5 text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={payTransferRef}
+                        onChange={(e) => setPayTransferRef(e.target.value)}
+                        placeholder="رقم مرجع الحوالة (اختياري)"
+                        className="rounded-lg border border-slate-300 dark:border-white/15 bg-white/85 dark:bg-[#0B1D17]/80 px-2.5 py-1.5 text-[11px] font-mono-tabular"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Link2 className="w-3.5 h-3.5 absolute top-2 right-2.5 text-[#0F6B5B] dark:text-[#7FE0C7]" />
+                      <input
+                        type="url"
+                        dir="ltr"
+                        value={payReceiptUrl}
+                        onChange={(e) => setPayReceiptUrl(e.target.value)}
+                        placeholder="رابط وصل التحويل الإلكتروني https://... (للمراجعة والتأكيد)"
+                        className="w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white/85 dark:bg-[#0B1D17]/80 pr-8 pl-2.5 py-1.5 text-[11px] font-mono-tabular"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-[11px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={payPendingVerification}
+                        onChange={(e) => setPayPendingVerification(e.target.checked)}
+                      />
+                      <span>تسجيل الحوالة بانتظار تأكيد الاستلام في المحاسبة</span>
+                    </label>
+                  </div>
+                )}
+
                 {payments.map((p, idx) => (
-                  <div key={idx} className="flex justify-between text-xs px-2 py-1 rounded-lg bg-slate-200/50 dark:bg-white/5">
-                    <span>{p.methodName}</span>
-                    <div className="flex items-center gap-2">
+                  <div key={idx} className="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg bg-slate-200/50 dark:bg-white/5">
+                    <div className="min-w-0">
+                      <span className="font-medium">{p.methodName}</span>
+                      {p.providerName && <span className="text-[10px] text-slate-500 mr-1.5">({p.providerName})</span>}
+                      {p.pendingVerification && (
+                        <span className="text-[10px] text-amber-600 dark:text-amber-300 mr-1.5">· بانتظار التأكيد</span>
+                      )}
+                      {p.receiptUrl && (
+                        <span className="text-[10px] text-[#0F6B5B] dark:text-[#7FE0C7] mr-1.5">· مرفق وصل</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums font-bold">{formatMoney(p.amount, currency, lang)}</span>
                       <button
                         type="button"
@@ -963,8 +1116,8 @@ export const PosView: React.FC<PosViewProps> = ({
               </MotionButton>
             </div>
           </div>
-        </div>
-      </div>
+        </MotionStaggerItem>
+      </MotionStaggerGrid>
 
       {/* Unknown Barcode Quick-Register Prompt */}
       <MotionModal

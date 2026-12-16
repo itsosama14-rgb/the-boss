@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { authFetch } from '../lib/firebase';
-import { logAuditEvent, saveOrgDoc } from '../services/firestoreService';
+import { logAuditEvent, saveOrgDoc } from '../services/supabaseService';
 import type { EmployeeProfile } from '../types/manager';
+import { verifyPinSafe } from '../utils/pinClient';
+import { buildErrorShakeAnimation, buildSuccessConfirmVariants } from '../utils/motionPresets';
 import { MotionModal } from './MotionPrimitives';
 
 interface GlassyPinVerificationProps {
@@ -114,24 +115,15 @@ export const GlassyPinVerification: React.FC<GlassyPinVerificationProps> = ({
 
     setVisualState('verifying');
     try {
-      const res = await authFetch('/api/pin/verify', {
-        method: 'POST',
-        body: JSON.stringify({
-          employeeId: currentEmp.id,
-          pin: pinCode,
-          pinHash: currentEmp.pinHash,
-          pinSalt: currentEmp.pinSalt,
-          failedAttempts: currentEmp.failedPinAttempts,
-          lockedUntil: currentEmp.lockedUntil,
-          isActive: currentEmp.isActive,
-        }),
+      const result = await verifyPinSafe({
+        employeeId: currentEmp.id,
+        pin: pinCode,
+        pinHash: currentEmp.pinHash,
+        pinSalt: currentEmp.pinSalt,
+        failedAttempts: currentEmp.failedPinAttempts,
+        lockedUntil: currentEmp.lockedUntil,
+        isActive: currentEmp.isActive,
       });
-      const result = (await res.json()) as {
-        ok: boolean;
-        errorAr?: string;
-        nextFailedAttempts: number;
-        nextLockedUntil: string | null;
-      };
 
       await saveOrgDoc(
         orgId,
@@ -187,10 +179,9 @@ export const GlassyPinVerification: React.FC<GlassyPinVerificationProps> = ({
       key={shakeNonce}
       animate={
         visualState === 'error'
-          ? { x: [0, -10, 10, -7, 7, 0] }
+          ? buildErrorShakeAnimation(false)
           : { x: 0 }
       }
-      transition={{ duration: 0.36 }}
       className={`glassy-otp-card rounded-3xl p-6 sm:p-7 relative overflow-hidden ${
         inline ? 'w-full max-w-md' : 'w-full max-w-md mx-auto'
       }`}
@@ -201,20 +192,19 @@ export const GlassyPinVerification: React.FC<GlassyPinVerificationProps> = ({
           type="button"
           aria-label="إغلاق نافذة رمز PIN"
           onClick={onClose}
-          className="absolute top-4 left-4 p-2 rounded-full border border-slate-200/80 dark:border-white/15 hover:bg-white/60 dark:hover:bg-white/10 transition"
+          className="absolute top-4 left-4 w-8 h-8 rounded-full ios-glass-icon flex items-center justify-center hover:scale-105 transition"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4 relative z-10" />
         </button>
       )}
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence initial={false}>
         {visualState === 'verified' && verifiedEmp ? (
           <motion.div
             key="verified-stage"
-            initial={{ opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.24 }}
+            variants={buildSuccessConfirmVariants(false)}
+            initial="initial"
+            animate="animate"
             className="text-center space-y-5 py-2"
           >
             <div className="mx-auto w-16 h-16 rounded-2xl ios-glass-icon-active text-white flex items-center justify-center shadow-[0_0_32px_rgba(28,168,138,0.55)]">

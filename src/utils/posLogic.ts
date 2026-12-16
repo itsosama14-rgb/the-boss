@@ -244,6 +244,8 @@ export function buildAtomicSaleBundle(input: AtomicCheckoutInput): AtomicCheckou
         p.methodType === 'cash'
           ? input.cashAccount?.id ?? 'cash-default'
           : input.bankAccount?.id ?? 'bank-default';
+      const isNonCash = p.methodType !== 'cash';
+      const isPending = Boolean(isNonCash && p.pendingVerification);
       return {
         id: `pay_${input.saleId}_${idx}`,
         orgId: input.orgId,
@@ -261,6 +263,18 @@ export function buildAtomicSaleBundle(input: AtomicCheckoutInput): AtomicCheckou
         baseCurrency: input.baseCurrency,
         amount: p.amount,
         amountBase: roundMoney(p.amount * input.exchangeRateToBase),
+        ...(p.receiptUrl ? { receiptUrl: p.receiptUrl } : {}),
+        ...(p.transferReference ? { transferReference: p.transferReference } : {}),
+        ...(p.providerName ? { providerName: p.providerName } : {}),
+        ...(isNonCash
+          ? {
+              transferStatus: isPending ? 'pending_verification' : 'confirmed',
+              accountCredited: !isPending,
+            }
+          : {
+              transferStatus: 'confirmed',
+              accountCredited: true,
+            }),
         employeeId: input.employeeId,
         employeeName: input.employeeName,
         notes: `دفعة فاتورة رقم ${input.invoiceNumber}`,
@@ -295,11 +309,15 @@ export function buildAtomicSaleBundle(input: AtomicCheckoutInput): AtomicCheckou
       balance: roundMoney(input.cashAccount.balance + cashPaid * input.exchangeRateToBase),
     });
   }
-  const nonCashBankPaid = roundMoney(nonCreditPaid - cashPaid);
-  if (input.bankAccount && nonCashBankPaid > 0) {
+  const confirmedNonCashBankPaid = roundMoney(
+    input.payments
+      .filter((p) => p.methodType !== 'credit' && p.methodType !== 'cash' && !p.pendingVerification)
+      .reduce((sum, p) => sum + Math.max(0, p.amount), 0),
+  );
+  if (input.bankAccount && confirmedNonCashBankPaid > 0) {
     updatedAccounts.push({
       ...input.bankAccount,
-      balance: roundMoney(input.bankAccount.balance + nonCashBankPaid * input.exchangeRateToBase),
+      balance: roundMoney(input.bankAccount.balance + confirmedNonCashBankPaid * input.exchangeRateToBase),
     });
   }
 

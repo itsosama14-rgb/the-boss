@@ -29,6 +29,7 @@ import {
   MotionButton,
   MotionStaggerGrid,
   MotionStaggerItem,
+  useSectionMotion,
 } from './MotionPrimitives';
 import type {
   AppLang,
@@ -91,6 +92,7 @@ function CircularGauge({
   sublabel: string;
 }) {
   const reduced = Boolean(useReducedMotion());
+  const { isFirstVisit } = useSectionMotion();
   const safePct = Math.min(100, Math.max(0, pct));
   const r = 26;
   const c = 2 * Math.PI * r;
@@ -118,13 +120,13 @@ function CircularGauge({
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray={c}
-            initial={reduced ? { strokeDashoffset: offset } : { strokeDashoffset: c }}
+            initial={reduced || !isFirstVisit ? { strokeDashoffset: offset } : { strokeDashoffset: c }}
             animate={{ strokeDashoffset: offset }}
-            transition={{ duration: reduced ? 0.01 : 0.72, ease: MOTION_EASE }}
+            transition={{ duration: reduced ? 0.01 : 0.48, ease: MOTION_EASE }}
           />
         </svg>
         <span className="absolute text-xs font-bold tabular-nums">
-          <AnimatedNumber value={safePct} formatter={(val) => `${Math.round(val)}%`} durationMs={640} />
+          <AnimatedNumber value={safePct} formatter={(val) => `${Math.round(val)}%`} durationMs={400} />
         </span>
       </div>
       <div className="min-w-0">
@@ -187,6 +189,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [displayCurrency, setDisplayCurrency] = useState(org.baseCurrency);
   const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
   const reduced = Boolean(useReducedMotion());
+  const { isFirstVisit } = useSectionMotion();
 
   const selectedCurrObj = currencies.find((c) => c.code === displayCurrency);
   const rateFromBase =
@@ -353,7 +356,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       : null;
 
   return (
-    <MotionStaggerGrid className="space-y-6">
+    <div className="space-y-6">
+      <MotionStaggerGrid className="space-y-4">
       {/* V35 Executive Welcome Header + Quick Actions */}
       <MotionStaggerItem>
         <section className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -377,7 +381,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('pos')}
-            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold hover:brightness-110 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+            className="px-4 py-2 rounded-xl bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white text-xs font-semibold hover:brightness-110 transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
           >
             <ShoppingCart className="w-4 h-4" />
             فتح نقطة البيع
@@ -385,7 +389,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('reports')}
-            className="px-4 py-2 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/65 dark:bg-white/[0.05] text-xs font-semibold hover:bg-white dark:hover:bg-[#0F6B5B]/30 transition flex items-center gap-2 whitespace-nowrap"
+            className="px-4 py-2 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/65 dark:bg-white/[0.05] text-xs font-semibold hover:bg-white dark:hover:bg-[#0F6B5B]/30 transition-colors flex items-center gap-2 whitespace-nowrap"
           >
             <FileSpreadsheet className={`w-4 h-4 ${SECTION_ICON_COLORS.reports.iconText}`} />
             تصدير التقارير
@@ -393,7 +397,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MotionButton
             type="button"
             onClick={onSyncNow}
-            className="px-3.5 py-2 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/65 dark:bg-white/[0.05] text-xs font-medium hover:bg-white dark:hover:bg-[#0F6B5B]/30 transition flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/65 dark:bg-white/[0.05] text-xs font-medium hover:bg-white dark:hover:bg-[#0F6B5B]/30 transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${UTILITY_ICON_COLORS.sync.iconText}`} />
             مزامنة ({data.pendingTransactionsCount})
@@ -471,6 +475,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
       </MotionStaggerItem>
+      </MotionStaggerGrid>
 
       {/* V35 Hero KPI Cards (Reference Frosted Mint Wave + Colored iOS Glass Icons) */}
       <MotionStaggerGrid className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -646,9 +651,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <motion.path
                   d={trendChart.salesArea}
                   fill="url(#dashSalesAreaGrad)"
-                  initial={reduced ? { opacity: 1 } : { opacity: 0 }}
+                  initial={reduced || !isFirstVisit ? { opacity: 1 } : { opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ duration: reduced ? 0.01 : 0.5, delay: reduced ? 0 : 0.2 }}
+                  transition={{ duration: reduced || !isFirstVisit ? 0.01 : 0.35, delay: reduced || !isFirstVisit ? 0 : 0.1 }}
                 />
                 <motion.path
                   d={trendChart.salesLine}
@@ -656,9 +661,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   stroke="#1CA88A"
                   strokeWidth="3"
                   strokeLinecap="round"
-                  initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.6 }}
+                  initial={reduced || !isFirstVisit ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.6 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: reduced ? 0.01 : 0.72, ease: MOTION_EASE }}
+                  transition={{ duration: reduced || !isFirstVisit ? 0.01 : 0.48, ease: MOTION_EASE }}
                 />
                 <motion.path
                   d={trendChart.profitLine}
@@ -667,9 +672,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   strokeWidth="2.25"
                   strokeDasharray="5 4"
                   strokeLinecap="round"
-                  initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.45 }}
+                  initial={reduced || !isFirstVisit ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.45 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: reduced ? 0.01 : 0.75, delay: reduced ? 0 : 0.1, ease: MOTION_EASE }}
+                  transition={{ duration: reduced || !isFirstVisit ? 0.01 : 0.5, delay: reduced || !isFirstVisit ? 0 : 0.06, ease: MOTION_EASE }}
                 />
                 {trendChart.coords.map((c, idx) => (
                   <g
@@ -745,14 +750,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           strokeWidth="14"
                           strokeDashoffset={-cumulative}
                           initial={
-                            reduced
+                            reduced || !isFirstVisit
                               ? { strokeDasharray: `${dash} ${circumference}`, opacity: 1 }
-                              : { strokeDasharray: `0 ${circumference}`, opacity: 0.3 }
+                              : { strokeDasharray: `0 ${circumference}`, opacity: 0.4 }
                           }
                           animate={{ strokeDasharray: `${dash} ${circumference}`, opacity: 1 }}
                           transition={{
-                            duration: reduced ? 0.01 : 0.6,
-                            delay: reduced ? 0 : 0.12 + idx * 0.06,
+                            duration: reduced || !isFirstVisit ? 0.01 : 0.42,
+                            delay: reduced || !isFirstVisit ? 0 : 0.06 + idx * 0.04,
                             ease: MOTION_EASE,
                           }}
                         />
@@ -809,12 +814,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="h-1.5 rounded-full bg-emerald-950/10 dark:bg-white/10 overflow-hidden">
                       <motion.div
                         className="h-full bg-gradient-to-l from-[#0F6B5B] via-[#1CA88A] to-[#7FE0C7] rounded-full"
-                        initial={reduced ? { scaleX: ratio } : { scaleX: 0 }}
+                        initial={reduced || !isFirstVisit ? { scaleX: ratio } : { scaleX: 0 }}
                         animate={{ scaleX: ratio }}
                         style={{ transformOrigin: lang === 'ar' ? 'right center' : 'left center' }}
                         transition={{
-                          duration: reduced ? 0.01 : 0.55,
-                          delay: reduced ? 0 : 0.18 + idx * 0.05,
+                          duration: reduced || !isFirstVisit ? 0.01 : 0.38,
+                          delay: reduced || !isFirstVisit ? 0 : 0.08 + idx * 0.03,
                           ease: MOTION_EASE,
                         }}
                       />
@@ -875,12 +880,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <div className="h-1.5 rounded-full bg-emerald-950/10 dark:bg-white/10 overflow-hidden">
                               <motion.div
                                 className="h-full rounded-full bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A]"
-                                initial={reduced ? { scaleX: ratio } : { scaleX: 0 }}
+                                initial={reduced || !isFirstVisit ? { scaleX: ratio } : { scaleX: 0 }}
                                 animate={{ scaleX: ratio }}
                                 style={{ transformOrigin: lang === 'ar' ? 'right center' : 'left center' }}
                                 transition={{
-                                  duration: reduced ? 0.01 : 0.5,
-                                  delay: reduced ? 0 : 0.14 + idx * 0.04,
+                                  duration: reduced || !isFirstVisit ? 0.01 : 0.38,
+                                  delay: reduced || !isFirstVisit ? 0 : 0.06 + idx * 0.03,
                                   ease: MOTION_EASE,
                                 }}
                               />
@@ -982,6 +987,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
         </MotionStaggerItem>
       </MotionStaggerGrid>
-    </MotionStaggerGrid>
+    </div>
   );
 };

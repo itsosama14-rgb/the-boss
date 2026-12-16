@@ -1,104 +1,140 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AnimatePresence,
   motion,
   useReducedMotion,
   type HTMLMotionProps,
 } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
-import type { AppLang } from '../types/manager';
+import type { AppLang, NavSectionId } from '../types/manager';
 import {
   buildDialogVariants,
   buildDrawerVariants,
   buildDropdownVariants,
+  buildErrorShakeAnimation,
   buildPageTransitionVariants,
   buildStaggerContainerVariants,
   buildStaggerItemVariants,
   buildToastVariants,
+  getNavigationDirection,
   interpolateCount,
   MICRO_TRANSITION_DURATION_S,
   MOTION_EASE,
   STAGGER_STEP_S,
 } from '../utils/motionPresets';
 
-/**
- * Returns true only on pointer devices that natively support hover (desktop/laptop),
- * disabling nonessential hover animations on Android/iOS touchscreens.
- */
-export function useCanHover(): boolean {
-  const [canHover, setCanHover] = useState(false);
+const HOVER_MEDIA_QUERY = '(hover: hover) and (pointer: fine)';
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
-    setCanHover(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setCanHover(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-
-  return canHover;
+function subscribeCanHover(onStoreChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mq = window.matchMedia(HOVER_MEDIA_QUERY);
+  if (mq.addEventListener) {
+    mq.addEventListener('change', onStoreChange);
+    return () => mq.removeEventListener('change', onStoreChange);
+  }
+  mq.addListener(onStoreChange);
+  return () => mq.removeListener(onStoreChange);
 }
 
-/* -------------------------------------------------------------------------- */
-/* 1. Page Transition Container (~380ms subtle fade, scale & directional)     */
-/* -------------------------------------------------------------------------- */
+function getCanHoverSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia(HOVER_MEDIA_QUERY).matches;
+}
+
+function getCanHoverServerSnapshot() {
+  return false;
+}
+
+/**
+ * Detects fine-pointer hover support synchronously via useSyncExternalStore
+ * so mounting cards/buttons never triggers extra post-mount re-renders.
+ */
+export function useCanHover(): boolean {
+  return useSyncExternalStore(
+    subscribeCanHover,
+    getCanHoverSnapshot,
+    getCanHoverServerSnapshot,
+  );
+}
+
+interface SectionMotionContextValue {
+  isFirstVisit: boolean;
+}
+
+const SectionMotionContext = createContext<SectionMotionContextValue>({
+  isFirstVisit: true,
+});
+
+export function useSectionMotion(): SectionMotionContextValue {
+  return useContext(SectionMotionContext);
+}
+
 interface PageTransitionProps {
-  pageKey: string;
-  direction: 1 | -1;
+  pageKey: NavSectionId;
+  prevPageKey: NavSectionId;
   lang: AppLang;
-  children: React.ReactNode;
+  isFirstVisit?: boolean;
   className?: string;
+  children: React.ReactNode;
 }
 
 export const PageTransition: React.FC<PageTransitionProps> = ({
   pageKey,
-  direction,
+  prevPageKey,
   lang,
-  children,
+  isFirstVisit = true,
   className = '',
+  children,
 }) => {
   const reduced = Boolean(useReducedMotion());
+  const direction = getNavigationDirection(prevPageKey, pageKey);
   const variants = buildPageTransitionVariants({
     direction,
     lang,
     reducedMotion: reduced,
+    isFirstVisit,
   });
 
+  // Render incoming page immediately without exit-blocking mode="wait"
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <SectionMotionContext.Provider value={{ isFirstVisit }}>
       <motion.div
         key={pageKey}
         variants={variants}
         initial="initial"
         animate="animate"
-        exit="exit"
         className={className}
       >
         {children}
       </motion.div>
-    </AnimatePresence>
+    </SectionMotionContext.Provider>
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 2. Sequential Stagger Grid / Cards (opacity + subtle vertical reveal)      */
-/* -------------------------------------------------------------------------- */
 interface MotionStaggerGridProps {
-  children: React.ReactNode;
   className?: string;
   staggerStep?: number;
+  forceAnimate?: boolean;
+  children: React.ReactNode;
 }
 
 export const MotionStaggerGrid: React.FC<MotionStaggerGridProps> = ({
-  children,
   className = '',
   staggerStep = STAGGER_STEP_S,
+  forceAnimate = false,
+  children,
 }) => {
   const reduced = Boolean(useReducedMotion());
+  const { isFirstVisit } = useSectionMotion();
+  const shouldAnimate = !reduced && (isFirstVisit || forceAnimate);
+  const variants = buildStaggerContainerVariants(staggerStep, !shouldAnimate);
+
+  if (!shouldAnimate) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
-      variants={buildStaggerContainerVariants(staggerStep, reduced)}
+      variants={variants}
       initial="hidden"
       animate="visible"
       className={className}
@@ -108,69 +144,76 @@ export const MotionStaggerGrid: React.FC<MotionStaggerGridProps> = ({
   );
 };
 
-interface MotionStaggerItemProps extends HTMLMotionProps<'div'> {
-  children: React.ReactNode;
+interface MotionStaggerItemProps {
+  className?: string;
   hoverLift?: boolean;
+  forceAnimate?: boolean;
+  children: React.ReactNode;
 }
 
 export const MotionStaggerItem: React.FC<MotionStaggerItemProps> = ({
-  children,
-  hoverLift = false,
   className = '',
-  ...rest
+  hoverLift = false,
+  forceAnimate = false,
+  children,
 }) => {
   const reduced = Boolean(useReducedMotion());
   const canHover = useCanHover();
-  const enableLift = hoverLift && canHover && !reduced;
+  const { isFirstVisit } = useSectionMotion();
+  const shouldAnimate = !reduced && (isFirstVisit || forceAnimate);
+  const variants = buildStaggerItemVariants(!shouldAnimate);
+
+  if (!shouldAnimate) {
+    if (hoverLift && canHover && !reduced) {
+      return (
+        <motion.div
+          whileHover={{ y: -2, transition: { duration: 0.16, ease: MOTION_EASE } }}
+          className={className}
+        >
+          {children}
+        </motion.div>
+      );
+    }
+    return <div className={className}>{children}</div>;
+  }
 
   return (
     <motion.div
-      variants={buildStaggerItemVariants(reduced)}
+      variants={variants}
       whileHover={
-        enableLift
-          ? {
-              y: -3,
-              transition: { duration: MICRO_TRANSITION_DURATION_S, ease: MOTION_EASE },
-            }
+        hoverLift && canHover
+          ? { y: -2, transition: { duration: 0.16, ease: MOTION_EASE } }
           : undefined
       }
       className={className}
-      {...rest}
     >
       {children}
     </motion.div>
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 3. Interactive Card & Button Micro-Interactions                            */
-/* -------------------------------------------------------------------------- */
 interface MotionCardProps extends HTMLMotionProps<'div'> {
-  children: React.ReactNode;
   hoverLift?: boolean;
+  children: React.ReactNode;
 }
 
 export const MotionCard: React.FC<MotionCardProps> = ({
-  children,
   hoverLift = true,
   className = '',
+  children,
   ...rest
 }) => {
   const reduced = Boolean(useReducedMotion());
   const canHover = useCanHover();
-  const enableLift = hoverLift && canHover && !reduced;
 
   return (
     <motion.div
       whileHover={
-        enableLift
-          ? {
-              y: -3,
-              transition: { duration: MICRO_TRANSITION_DURATION_S, ease: MOTION_EASE },
-            }
+        hoverLift && canHover && !reduced
+          ? { y: -2, transition: { duration: 0.16, ease: MOTION_EASE } }
           : undefined
       }
-      className={`transition-shadow duration-200 ${enableLift ? 'hover:shadow-lg' : ''} ${className}`}
+      className={className}
       {...rest}
     >
       {children}
@@ -183,28 +226,25 @@ interface MotionButtonProps extends HTMLMotionProps<'button'> {
 }
 
 export const MotionButton: React.FC<MotionButtonProps> = ({
-  children,
-  disabled,
   className = '',
-  type = 'button',
+  disabled,
+  children,
   ...rest
 }) => {
   const reduced = Boolean(useReducedMotion());
   const canHover = useCanHover();
-  const interactive = !disabled && !reduced;
 
   return (
     <motion.button
-      type={type}
       disabled={disabled}
       whileHover={
-        interactive && canHover
-          ? { y: -1, transition: { duration: 0.14, ease: MOTION_EASE } }
+        !disabled && canHover && !reduced
+          ? { y: -1, transition: { duration: MICRO_TRANSITION_DURATION_S, ease: MOTION_EASE } }
           : undefined
       }
       whileTap={
-        interactive
-          ? { scale: 0.97, transition: { duration: 0.08, ease: MOTION_EASE } }
+        !disabled && !reduced
+          ? { scale: 0.975, transition: { duration: 0.08, ease: MOTION_EASE } }
           : undefined
       }
       className={className}
@@ -215,12 +255,9 @@ export const MotionButton: React.FC<MotionButtonProps> = ({
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 4. KPI & Total Count-Up Number                                             */
-/* -------------------------------------------------------------------------- */
 interface AnimatedNumberProps {
   value: number;
-  formatter: (val: number) => string;
+  formatter: (n: number) => string;
   durationMs?: number;
   className?: string;
 }
@@ -228,62 +265,61 @@ interface AnimatedNumberProps {
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
   formatter,
-  durationMs = 540,
+  durationMs = 420,
   className = '',
 }) => {
   const reduced = Boolean(useReducedMotion());
-  const [displayValue, setDisplayValue] = useState<number>(reduced ? value : 0);
-  const previousRef = useRef<number>(reduced ? value : 0);
+  const { isFirstVisit } = useSectionMotion();
+  const initialFrom = !reduced && isFirstVisit ? 0 : value;
+  const [displayValue, setDisplayValue] = useState<number>(initialFrom);
+  const prevValueRef = useRef<number>(initialFrom);
 
   useEffect(() => {
     if (reduced) {
-      previousRef.current = value;
+      prevValueRef.current = value;
       setDisplayValue(value);
       return;
     }
 
-    const from = previousRef.current;
-    if (Math.abs(from - value) < 0.001) {
+    const from = prevValueRef.current;
+    if (Math.abs(value - from) < 0.0001) {
       setDisplayValue(value);
       return;
     }
 
     let rafId = 0;
-    const startTs = performance.now();
+    const start = performance.now();
 
-    const step = (now: number) => {
-      const elapsed = now - startTs;
+    const tick = (now: number) => {
+      const elapsed = now - start;
       const progress = Math.min(1, elapsed / durationMs);
       const next = interpolateCount(from, value, progress);
       setDisplayValue(next);
       if (progress < 1) {
-        rafId = requestAnimationFrame(step);
+        rafId = requestAnimationFrame(tick);
       } else {
-        previousRef.current = value;
-        setDisplayValue(value);
+        prevValueRef.current = value;
       }
     };
 
-    rafId = requestAnimationFrame(step);
+    rafId = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(rafId);
-      previousRef.current = value;
+      prevValueRef.current = value;
     };
   }, [value, durationMs, reduced]);
 
-  return <span className={`tabular-nums ${className}`}>{formatter(displayValue)}</span>;
+  return <span className={className}>{formatter(reduced ? value : displayValue)}</span>;
 };
 
-/* -------------------------------------------------------------------------- */
-/* 5. Modal Dialog & Slide-Over Drawer (AnimatePresence fade + slide/scale)   */
-/* -------------------------------------------------------------------------- */
 interface MotionModalProps {
   isOpen: boolean;
   onClose?: () => void;
   ariaLabel?: string;
+  zIndexClass?: string;
+  backdropClassName?: string;
   alignTop?: boolean;
   fullScreen?: boolean;
-  backdropClassName?: string;
   children: React.ReactNode;
 }
 
@@ -291,23 +327,14 @@ export const MotionModal: React.FC<MotionModalProps> = ({
   isOpen,
   onClose,
   ariaLabel,
+  zIndexClass = 'z-50',
+  backdropClassName = 'bg-slate-950/60',
   alignTop = false,
   fullScreen = false,
-  backdropClassName = 'bg-black/60 backdrop-blur-[2px]',
   children,
 }) => {
   const reduced = Boolean(useReducedMotion());
-
-  useEffect(() => {
-    if (!isOpen || !onClose) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
-  const dialogVariants = buildDialogVariants(reduced);
+  const variants = buildDialogVariants(reduced);
 
   return (
     <AnimatePresence>
@@ -317,41 +344,31 @@ export const MotionModal: React.FC<MotionModalProps> = ({
           aria-modal="true"
           aria-label={ariaLabel}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: reduced ? 0.01 : 0.18 } }}
-          exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.14 } }}
+          animate={{ opacity: 1, transition: { duration: reduced ? 0.01 : 0.16 } }}
+          exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.12 } }}
           onClick={(e) => {
             if (e.target === e.currentTarget && onClose) onClose();
           }}
-          className={`fixed inset-0 z-50 flex ${
+          className={`fixed inset-0 ${zIndexClass} ${backdropClassName} ${
             fullScreen
-              ? 'flex-col'
-              : alignTop
-                ? 'items-start justify-center p-4 pt-16'
-                : 'items-center justify-center p-4'
-          } ${backdropClassName}`}
+              ? 'flex flex-col overflow-hidden'
+              : `flex ${alignTop ? 'items-start pt-16 sm:pt-20' : 'items-center'} justify-center p-4 overflow-y-auto`
+          }`}
         >
-          {fullScreen ? (
-            <motion.div
-              variants={dialogVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="flex-1 flex flex-col min-h-0 w-full"
-            >
-              {children}
-            </motion.div>
-          ) : (
-            <motion.div
-              variants={dialogVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full flex justify-center"
-            >
-              {children}
-            </motion.div>
-          )}
+          <motion.div
+            variants={variants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className={
+              fullScreen
+                ? 'w-full h-full flex flex-col'
+                : 'w-full flex items-center justify-center'
+            }
+          >
+            {children}
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -370,19 +387,11 @@ export const MotionDrawer: React.FC<MotionDrawerProps> = ({
   isOpen,
   onClose,
   lang,
-  ariaLabel,
+  ariaLabel = 'القائمة الجانبية',
   children,
 }) => {
   const reduced = Boolean(useReducedMotion());
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const drawerVariants = buildDrawerVariants(lang, reduced);
 
   return (
     <AnimatePresence>
@@ -391,21 +400,21 @@ export const MotionDrawer: React.FC<MotionDrawerProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={ariaLabel}
-          className="fixed inset-0 z-50 flex"
+          className="fixed inset-0 z-50 lg:hidden flex"
         >
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: reduced ? 0.01 : 0.2 } }}
-            exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.16 } }}
+            animate={{ opacity: 1, transition: { duration: reduced ? 0.01 : 0.16 } }}
+            exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.14 } }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-slate-950/60"
           />
           <motion.div
-            variants={buildDrawerVariants(lang, reduced)}
+            variants={drawerVariants}
             initial="initial"
             animate="animate"
             exit="exit"
-            className="relative z-10 w-80 max-w-[85vw] h-full glass-sidebar p-4 overflow-y-auto"
+            className="relative z-10 h-full"
           >
             {children}
           </motion.div>
@@ -415,30 +424,28 @@ export const MotionDrawer: React.FC<MotionDrawerProps> = ({
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 6. Smooth Dropdown Container & Glass Select Menu                           */
-/* -------------------------------------------------------------------------- */
 interface MotionDropdownProps {
   isOpen: boolean;
-  children: React.ReactNode;
   className?: string;
+  children: React.ReactNode;
 }
 
 export const MotionDropdown: React.FC<MotionDropdownProps> = ({
   isOpen,
-  children,
   className = '',
+  children,
 }) => {
   const reduced = Boolean(useReducedMotion());
+  const variants = buildDropdownVariants(reduced);
+
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          variants={buildDropdownVariants(reduced)}
+          variants={variants}
           initial="initial"
           animate="animate"
           exit="exit"
-          style={{ transformOrigin: 'top center' }}
           className={className}
         >
           {children}
@@ -448,110 +455,9 @@ export const MotionDropdown: React.FC<MotionDropdownProps> = ({
   );
 };
 
-export interface GlassDropdownOption {
-  value: string;
-  label: string;
-  sublabel?: string;
-}
-
-interface GlassDropdownProps {
-  value: string;
-  options: GlassDropdownOption[];
-  onChange: (value: string) => void;
-  ariaLabel: string;
-  className?: string;
-}
-
-export const GlassDropdown: React.FC<GlassDropdownProps> = ({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-  className = '',
-}) => {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const selected = options.find((o) => o.value === value) || options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className={`relative ${className}`}>
-      <button
-        type="button"
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-between gap-2 rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white/85 dark:bg-[#0F3D36] px-3 py-1.5 text-xs font-medium hover:border-[#1CA88A] transition whitespace-nowrap"
-      >
-        <span className="truncate">{selected?.label || value}</span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180' : 'rotate-0'
-          }`}
-        />
-      </button>
-
-      <MotionDropdown
-        isOpen={open}
-        className="absolute top-full mt-1.5 min-w-[160px] end-0 z-40 glass-sidebar rounded-2xl p-1.5 shadow-xl max-h-60 overflow-y-auto"
-      >
-        <ul role="listbox" aria-label={ariaLabel} className="space-y-0.5">
-          {options.map((opt) => {
-            const active = opt.value === value;
-            return (
-              <li key={opt.value}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
-                  }}
-                  className={`w-full text-start px-3 py-1.5 rounded-xl text-xs transition flex items-center justify-between gap-2 ${
-                    active
-                      ? 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A] text-white font-semibold'
-                      : 'hover:bg-emerald-950/5 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {opt.sublabel && (
-                    <span className="text-[10px] opacity-75 font-mono-tabular">{opt.sublabel}</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </MotionDropdown>
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/* 7. Notifications & Animated Banners                                        */
-/* -------------------------------------------------------------------------- */
 interface AnimatedAlertBannerProps {
   message: string;
-  tone: 'status' | 'error' | 'warning';
+  tone: 'error' | 'status' | 'warning';
   lang?: AppLang;
   className?: string;
 }
@@ -563,22 +469,34 @@ export const AnimatedAlertBanner: React.FC<AnimatedAlertBannerProps> = ({
   className = '',
 }) => {
   const reduced = Boolean(useReducedMotion());
+  const variants = buildToastVariants(lang, reduced);
+
   const toneClasses =
     tone === 'error'
-      ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400'
+      ? 'border-red-500/40 bg-red-500/12 text-red-600 dark:text-red-300'
       : tone === 'warning'
-        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+        : 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 shadow-[0_6px_20px_-8px_rgba(28,168,138,0.4)]';
+
+  const errorAnimate =
+    tone === 'error' && !reduced
+      ? {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          ...buildErrorShakeAnimation(reduced),
+        }
+      : 'animate';
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {message && (
         <motion.div
-          key={`${tone}_${message}`}
+          key={`${tone}:${message}`}
           role={tone === 'error' ? 'alert' : 'status'}
-          variants={buildToastVariants(lang, reduced)}
+          variants={variants}
           initial="initial"
-          animate="animate"
+          animate={errorAnimate}
           exit="exit"
           className={`rounded-xl border p-3 text-sm ${toneClasses} ${className}`}
         >
@@ -589,108 +507,208 @@ export const AnimatedAlertBanner: React.FC<AnimatedAlertBannerProps> = ({
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 8. Stock Level Bar Indicator                                               */
-/* -------------------------------------------------------------------------- */
-interface StockLevelMeterProps {
-  currentQty: number;
-  minStock: number;
-  lang: AppLang;
+interface MotionProgressBarProps {
+  percent: number;
+  barClassName?: string;
+  trackClassName?: string;
 }
 
-export const StockLevelMeter: React.FC<StockLevelMeterProps> = ({
-  currentQty,
-  minStock,
-  lang,
+export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
+  percent,
+  barClassName = 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A]',
+  trackClassName = 'h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden',
 }) => {
   const reduced = Boolean(useReducedMotion());
-  const targetRef = Math.max(10, minStock * 3);
-  const ratio = Math.min(1, Math.max(0.06, currentQty / targetRef));
-  const isCritical = currentQty <= 0;
-  const isLow = currentQty <= minStock;
-
-  const barColor = isCritical
-    ? 'bg-red-500'
-    : isLow
-      ? 'bg-amber-500'
-      : 'bg-gradient-to-l from-[#0F6B5B] to-[#1CA88A]';
+  const { isFirstVisit } = useSectionMotion();
+  const clamped = Math.min(100, Math.max(0, percent));
 
   return (
-    <div className="w-24 h-1.5 rounded-full bg-emerald-950/10 dark:bg-white/10 overflow-hidden">
+    <div className={trackClassName}>
       <motion.div
-        initial={reduced ? { scaleX: ratio } : { scaleX: 0 }}
-        animate={{ scaleX: ratio }}
-        transition={{ duration: reduced ? 0.01 : 0.45, ease: MOTION_EASE }}
-        style={{ transformOrigin: lang === 'ar' ? 'right center' : 'left center' }}
-        className={`h-full rounded-full ${barColor}`}
+        className={`h-full rounded-full ${barClassName}`}
+        initial={reduced || !isFirstVisit ? { width: `${clamped}%` } : { width: '0%' }}
+        animate={{ width: `${clamped}%` }}
+        transition={reduced ? { duration: 0.01 } : { duration: 0.45, ease: MOTION_EASE }}
       />
     </div>
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* 9. Elegant Workspace Skeleton Loading State                                */
-/* -------------------------------------------------------------------------- */
-export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => {
+interface StockLevelMeterProps {
+  currentQty: number;
+  minStock: number;
+  lang?: AppLang;
+}
+
+export const StockLevelMeter: React.FC<StockLevelMeterProps> = ({
+  currentQty,
+  minStock,
+  lang = 'ar',
+}) => {
+  const targetMax = Math.max(minStock * 3, currentQty, 10);
+  const pct = Math.min(100, Math.max(4, (currentQty / targetMax) * 100));
+  const isOut = currentQty <= 0;
+  const isLow = currentQty > 0 && currentQty <= minStock;
+
   return (
-    <div
-      aria-busy="true"
-      aria-label={label || 'جارٍ تحميل مساحة العمل'}
-      className="min-h-screen ambient-workspace-bg text-slate-900 dark:text-white flex flex-col md:flex-row p-3 md:p-6 gap-5"
-    >
-      {/* Sidebar Skeleton */}
-      <div className="hidden md:flex flex-col w-[272px] shrink-0 glass-sidebar rounded-[26px] p-4 space-y-4">
-        <div className="h-9 w-36 rounded-xl skeleton-shimmer" />
-        <div className="h-9 w-full rounded-2xl skeleton-shimmer" />
-        <div className="space-y-2 pt-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-9 w-full rounded-2xl skeleton-shimmer opacity-80" />
-          ))}
-        </div>
+    <div className="space-y-1 min-w-[84px]">
+      <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-[width] duration-300 ${
+            isOut ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-[#1CA88A]'
+          }`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
-
-      {/* Main Content Skeleton */}
-      <div className="flex-1 min-w-0 space-y-5">
-        <div className="glass-panel rounded-2xl h-14 px-4 flex items-center justify-between">
-          <div className="h-8 w-64 rounded-xl skeleton-shimmer" />
-          <div className="flex gap-2">
-            <div className="h-8 w-8 rounded-xl skeleton-shimmer" />
-            <div className="h-8 w-28 rounded-xl skeleton-shimmer" />
-          </div>
-        </div>
-
-        <div className="glass-panel rounded-3xl p-6 space-y-3">
-          <div className="h-4 w-48 rounded-lg skeleton-shimmer" />
-          <div className="h-8 w-72 rounded-xl skeleton-shimmer" />
-          <div className="h-4 w-96 max-w-full rounded-lg skeleton-shimmer" />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="glass-kpi-card rounded-[22px] p-5 h-32 space-y-4">
-              <div className="flex justify-between">
-                <div className="space-y-2 flex-1">
-                  <div className="h-3.5 w-24 rounded skeleton-shimmer" />
-                  <div className="h-7 w-28 rounded-lg skeleton-shimmer" />
-                </div>
-                <div className="w-11 h-11 rounded-[14px] skeleton-shimmer shrink-0" />
-              </div>
-              <div className="h-3 w-36 rounded skeleton-shimmer" />
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 glass-panel rounded-3xl p-5 h-64 space-y-4">
-            <div className="h-5 w-44 rounded-lg skeleton-shimmer" />
-            <div className="h-44 w-full rounded-2xl skeleton-shimmer" />
-          </div>
-          <div className="lg:col-span-5 glass-panel rounded-3xl p-5 h-64 space-y-4">
-            <div className="h-5 w-40 rounded-lg skeleton-shimmer" />
-            <div className="h-40 w-40 mx-auto rounded-full skeleton-shimmer" />
-          </div>
-        </div>
-      </div>
+      {(isOut || isLow) && (
+        <span
+          className={`inline-block text-[10px] font-semibold ${
+            isOut ? 'text-red-500' : 'text-amber-500'
+          }`}
+        >
+          {isOut
+            ? lang === 'ar'
+              ? 'نفد المخزون'
+              : 'Out of stock'
+            : lang === 'ar'
+              ? 'مخزون منخفض'
+              : 'Low stock'}
+        </span>
+      )}
     </div>
   );
 };
+
+export interface GlassDropdownOption {
+  value: string;
+  label: string;
+}
+
+interface GlassDropdownProps {
+  ariaLabel: string;
+  value: string;
+  options: GlassDropdownOption[];
+  onChange: (next: string) => void;
+  className?: string;
+}
+
+export const GlassDropdown: React.FC<GlassDropdownProps> = ({
+  ariaLabel,
+  value,
+  options,
+  onChange,
+  className = '',
+}) => {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const reduced = Boolean(useReducedMotion());
+  const variants = buildDropdownVariants(reduced);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const activeLabel = options.find((o) => o.value === value)?.label ?? value;
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-xl border border-emerald-900/15 dark:border-[#7FE0C7]/20 bg-white dark:bg-[#0F3D36] px-3 py-1.5 text-xs font-medium flex items-center gap-2 hover:border-[#1CA88A] transition-colors whitespace-nowrap"
+      >
+        <span>{activeLabel}</span>
+        <span className={`text-[10px] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            role="listbox"
+            aria-label={ariaLabel}
+            variants={variants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="absolute z-40 mt-1.5 min-w-full rounded-xl glass-sidebar p-1 shadow-xl max-h-60 overflow-y-auto"
+          >
+            {options.map((opt) => {
+              const selected = opt.value === value;
+              return (
+                <li key={opt.value}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`w-full text-start px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap ${
+                      selected
+                        ? 'bg-[#1CA88A]/20 text-[#0F6B5B] dark:text-[#7FE0C7] font-semibold'
+                        : 'hover:bg-emerald-900/5 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                </li>
+              );
+            })}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export const SectionSkeleton: React.FC<{ cards?: number }> = ({ cards = 4 }) => (
+  <div className="space-y-5" aria-busy="true">
+    <div className="h-9 w-64 rounded-xl skeleton-shimmer" />
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {Array.from({ length: cards }).map((_, idx) => (
+        <div
+          key={idx}
+          className="glass-panel rounded-2xl p-5 h-28 skeleton-shimmer"
+        />
+      ))}
+    </div>
+    <div className="glass-panel rounded-2xl h-64 skeleton-shimmer" />
+  </div>
+);
+
+export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({
+  label = 'جارٍ تهيئة منصة MANAGER...',
+}) => (
+  <div className="min-h-screen ambient-workspace-bg flex items-center justify-center p-6">
+    <div className="w-full max-w-4xl space-y-6">
+      <div className="glass-panel rounded-2xl p-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl skeleton-shimmer" />
+          <div className="space-y-2">
+            <div className="h-4 w-44 rounded-lg skeleton-shimmer" />
+            <p className="text-xs text-slate-600 dark:text-[#B8D6CD]">{label}</p>
+          </div>
+        </div>
+        <div className="h-8 w-24 rounded-xl skeleton-shimmer" />
+      </div>
+      <SectionSkeleton cards={4} />
+    </div>
+  </div>
+);
